@@ -1,0 +1,21 @@
+[package]
+name = "rex-dailies"
+version = "0.1.0"
+edition = "2024"
+description = "Show a draft video to a person on any device through Rex, and get back notes with the exact frame and spot"
+publish = false
+
+[dependencies]
+axum = "0.8"
+base64 = "0.22"
+hyper = { version = "1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-stream = "0.1"
+tower-http = { version = "0.6", features = ["fs"] }
+
+[profile.release]
+strip = true

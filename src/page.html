@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Draft</title>
+<link rel="icon" type="image/svg+xml" href="logo.svg">
+<style>
+  /* The look of rex-recorder, as the two are used together. Its colours, panes, pills and words. */
+  :root {
+    --canvas: #f1f1ef; --pane: #fdfdfd; --ink: #181d16; --muted: #696d66; --soft: #181d160d; --line: #181d1617; --bar: #a5a8a1; --hot: #c93f12; --chosen: #fdfdfd;
+    --lift: 0 0 0 1px var(--line), 0 1px 0 #fff inset, 0 3px 10px -4px #28143c2e; --pen: #ff5a1f; --casing: #fffffff0;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) { :root {
+    --canvas: #10120f; --pane: #1c1e1a; --ink: #ececea; --muted: #9b9f97; --soft: #ececea14; --line: #ececea1a; --bar: #6d716a; --hot: #ff8c61; --chosen: #4c4f49;
+    --lift: 0 0 0 1px var(--line), 0 1px 0 #ffffff12 inset, 0 3px 12px -4px #000a;
+  } }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+  body { position: fixed; inset: 0; background: var(--canvas); color: var(--ink); font: 15px/1.4 "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; letter-spacing: -.005em; -webkit-text-size-adjust: 100%; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  button { font: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+  button:disabled { opacity: .35; cursor: default; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; display: block; }
+  .pane { background: var(--pane); border-radius: 16px; box-shadow: var(--lift); }
+  .pill { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; padding: 5px 14px; border-radius: 99px; background: var(--soft); white-space: nowrap; }
+  .main { background: var(--ink); color: var(--canvas); font-weight: 500; }
+
+  #app { height: var(--height, 100%); display: grid; gap: 8px; grid-template: "lost lost" auto "head head" auto "stage side" minmax(0, var(--tall, 1fr)) "controls side" auto ". side" minmax(0, 1fr) / minmax(0, 1fr) var(--side, min(372px, 38vw));
+    padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+  #lost { grid-area: lost; margin-top: 8px; border-radius: 12px; background: var(--hot); color: var(--canvas); text-align: center; padding: 7px 20px; }
+  header { grid-area: head; display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 6px 4px 0 8px; min-width: 0; }
+  #from { margin-right: auto; min-width: 6em; line-height: 1.25; }
+  #from > * { display: block; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #who { font-weight: 600; }
+  #place { font-size: 13px; color: var(--muted); }
+  #place h1 { display: inline; font: inherit; }
+  #other { min-width: 0; color: var(--muted); display: block; overflow: hidden; text-overflow: ellipsis; }
+
+  #stage { grid-area: stage; position: relative; margin: 6px; min-height: 0; }
+  #picture { position: absolute; background: #000; border-radius: 12px; box-shadow: 0 0 0 1px var(--line), 0 3px 10px -4px #28143c2e; cursor: crosshair; touch-action: none; }
+  video { width: 100%; height: 100%; display: block; border-radius: 12px; }
+  #drawn { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #drawn polyline { vector-effect: non-scaling-stroke; stroke: var(--casing); stroke-width: 8; }
+  #drawn polyline + polyline { stroke: var(--pen); stroke-width: 4; }
+  #spot { position: absolute; width: 48px; height: 48px; margin: -24px; border-radius: 50%; border: 4px solid var(--pen); box-shadow: 0 0 0 2px var(--casing), inset 0 0 0 2px var(--casing); pointer-events: none; }
+  #big { position: absolute; inset: 0; margin: auto; width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; background: #181d16; color: #f1f1ef; box-shadow: 0 0 0 1px #ffffff2e; }
+  #big svg { width: 36px; height: 36px; }
+  #play svg, #big svg { fill: currentColor; }
+
+  #controls { grid-area: controls; justify-self: center; width: 100%; padding: 4px 16px 10px; }
+  #line { position: relative; height: 44px; cursor: pointer; touch-action: none; }
+  #line::before { content: ""; position: absolute; inset: 20px 0 auto; height: 4px; border-radius: 2px; background: var(--bar); opacity: .5; }
+  #played { position: absolute; left: 0; top: 20px; height: 4px; border-radius: 2px; background: var(--ink); }
+  #knob { position: absolute; top: 14px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--pane); }
+  .mark { position: absolute; top: 17px; height: 10px; min-width: 10px; margin-left: -5px; border-radius: 5px; background: var(--pen); box-shadow: 0 0 0 2px var(--pane); pointer-events: none; }
+  .mark.earlier { background: var(--pane); border: 2px solid var(--muted); }
+  .mark.active { box-shadow: 0 0 0 2px var(--pane), 0 0 0 4px var(--pen); }
+  .mark.stretch { margin-left: 0; opacity: .35; box-shadow: none; }
+  .buttons { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+  .transport { display: flex; align-items: center; gap: 10px; }
+  .transport button { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; }
+  .transport #play { width: 52px; height: 52px; background: var(--ink); color: var(--canvas); }
+  #add { justify-self: end; }
+  #time { font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
+  #time small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+
+  /* It only scrolls when there is more than fits, or an iPad drags it about for nothing. */
+  #side { grid-area: side; min-height: 0; overflow: hidden; overscroll-behavior: none; touch-action: pan-y; padding: 1px 4px 12px; }
+  #side.long { overflow-y: auto; }
+  #empty { color: var(--muted); margin: 10px 12px; }
+  .note { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; padding: 10px 12px; border-radius: 14px; cursor: pointer; }
+  .note.active { background: var(--pane); box-shadow: var(--lift); padding: 12px; margin: 4px 0; cursor: auto; grid-template-columns: minmax(0, 1fr); }
+  .note:not(.active) > :not(.when) { grid-column: 2; }
+  @media (hover: hover) { .note:not(.active):hover, .transport button:not(#play):hover { background: var(--soft); } }
+  .when { align-self: start; max-width: 5.2em; font-size: 13px; line-height: 21px; font-variant-numeric: tabular-nums; text-align: start; color: var(--muted); }
+  .active .when { justify-self: start; max-width: none; color: var(--hot); font-weight: 500; }
+  .note p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .earlier p { color: var(--muted); }
+  .when small { display: block; font-size: 12px; line-height: 1.2; }
+  .note img { width: 100%; max-width: 320px; margin: 8px 0 4px; display: block; border-radius: 8px; box-shadow: 0 0 0 1px var(--line); }
+  /* Smaller than 16 px, an iPad zooms in on it. */
+  textarea { user-select: text; -webkit-user-select: text; width: 100%; min-height: 72px; resize: none; font-family: inherit; font-size: 16px; color: inherit; background: var(--soft); border: 0; border-radius: 12px; padding: 10px 12px; margin: 4px 0; field-sizing: content; max-height: 40vh; display: block; outline-offset: -2px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
+  .row > :last-child:not(:first-child) { margin-left: auto; }
+  .until { display: inline-flex; }
+  #until { font-variant-numeric: tabular-nums; }
+  #endless { padding: 0; min-width: 34px; font-size: 18px; }
+  .quiet { background: none; color: var(--muted); }
+  iframe { display: block; border: 0; width: calc(100% + 12px); height: 330px; margin: 4px -6px -6px; border-radius: 14px; }
+  #flip { display: grid; grid-template-columns: 1fr 1fr; min-height: 34px; padding: 3px; border-radius: 99px; background: var(--soft); color: var(--muted); }
+  #flip span { display: grid; place-items: center; min-width: 48px; padding: 0 12px; border-radius: 99px; }
+  #flip[aria-checked=true] span:last-child, #flip[aria-checked=false] span:first-child { background: var(--chosen); color: var(--ink); font-weight: 600; box-shadow: var(--lift); }
+  #fits .row { margin: 4px 0 8px; }
+  .note:has(iframe) #fits .row > span { font-size: 13px; color: var(--muted); }
+  .tight .note:has(iframe) #strip { height: 40px; margin: 2px 0 4px; }
+  .note:has(iframe) > :is(textarea, .row) { display: none; }
+  .take { font-size: 13px; color: var(--muted); }
+  .take:empty { display: none; }
+  .take .row { font-size: 15px; color: var(--ink); }
+  .take .row > :last-child { margin-left: 0; }
+  .take .bad { color: var(--hot); }
+  #strip { position: relative; height: 54px; margin: 8px 0 6px; border-radius: 10px; background: var(--soft); touch-action: none; cursor: ew-resize; }
+  #strip svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #strip path { stroke: var(--bar); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+  #strip i { position: absolute; inset: 0 auto; background: color-mix(in srgb, var(--pen) 20%, transparent); border-inline: 3px solid var(--pen); border-radius: 4px; }
+  #strip b { position: absolute; inset: 0 auto; width: 2px; background: var(--ink); }
+  #strip button { position: absolute; top: 0; width: 44px; height: 100%; margin-left: -22px; cursor: ew-resize; }
+
+  #end { grid-area: 3 / 1 / 6 / 3; display: grid; place-content: center; justify-items: center; padding: 24px; text-align: center; }
+  #end h2 { font-weight: 500; font-size: clamp(26px, 4vw, 40px); line-height: 1.12; letter-spacing: -.035em; margin: 0 0 8px; text-wrap: balance; }
+  #end p { font-size: 17px; margin: 0 0 20px; max-width: 34em; color: var(--muted); text-wrap: pretty; }
+  #next { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .ended :is(#stage, #controls, #side, #done, #other) { display: none; }
+
+  @media (pointer: coarse) { .pill, #flip { min-height: 44px; } #endless { min-width: 44px; } }
+  @media (max-width: 760px), (orientation: portrait) {
+    #app { grid-template: "lost" auto "head" auto "stage" minmax(0, var(--tall, 1fr)) "controls" auto "side" minmax(var(--panel, 40%), 1fr) / minmax(0, 1fr); }
+    .tight #controls { display: none; }
+    .earlier img { max-width: 170px; }
+    textarea { min-height: 44px; }
+    #end { grid-area: 3 / 1 / 6 / 2; }
+  }
+  /* With the keyboard open there is little height left, so only the picture and the note stay. */
+  .inside :is(#who, #name) { display: none; }
+  .typing :is(#controls, header) { display: none; }
+  /* Little room for the recorder: its button is worth more than these. */
+  .tight .note:has(iframe) { padding: 6px 12px; }
+  .tight .note:has(iframe) > .when { display: none; }
+  @media (max-height: 540px) and (orientation: landscape) { .note:has(iframe) #strip { display: none; } .note:has(iframe) #fits .row { margin: 0 0 4px; } }
+  @media (max-width: 500px) { header { gap: 6px; } #controls { padding: 2px 10px 8px; } .transport { gap: 4px; } }
+</style>
+
+<div id="app">
+  <div id="lost" role="alert" hidden></div>
+  <header><div id="from"><span id="who">&nbsp;</span><span id="place"><h1 id="name"></h1><span id="status" role="status"></span></span></div><button class="pill" id="other" hidden></button><button class="pill main" id="done" disabled>Looks good</button></header>
+  <div id="stage"><div id="picture">
+    <video id="video" playsinline preload="auto"></video>
+    <svg id="drawn" viewBox="0 0 1 1" preserveAspectRatio="none"><polyline/><polyline/></svg>
+    <div id="spot" hidden></div>
+    <button id="big" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></button>
+  </div></div>
+  <div id="controls" class="pane">
+    <div id="line" role="slider" tabindex="0" aria-label="Position in the video"><div id="played"></div><div id="marks"></div><div id="knob"></div></div>
+    <div class="buttons">
+      <div id="time"></div>
+      <div class="transport">
+        <button id="back" aria-label="One frame back"><svg viewBox="0 0 24 24"><path d="M15 6l-7 6 7 6M18.5 6v12"/></svg></button>
+        <button id="play" aria-label="Play or pause"><svg viewBox="0 0 24 24"><path id="shape" d="M8 5.5v13l10.5-6.5z"/></svg></button>
+        <button id="forward" aria-label="One frame forward"><svg viewBox="0 0 24 24"><path d="M9 6l7 6-7 6M5.5 6v12"/></svg></button>
+      </div>
+      <button class="pill" id="add">Note here</button>
+    </div>
+  </div>
+  <aside id="side"><p id="empty">Pause, then tap what is wrong or draw around it. <b>Note here</b> is for the whole moment. If it lasts a while, press <b>Until…</b>, and again where it ends.</p><div id="notes"></div></aside>
+  <div id="end" class="pane" hidden><h2>All done.</h2><p id="after"></p><div id="next"></div></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id), video = $('video')
+const id = location.pathname.split('/').at(-2), KEY = `rex-dailies ${id}`
+/** The device this page is on. Whoever opened it wrote the name in the link, and what comes next opens there too. */
+const on = new URLSearchParams(location.hash.slice(1)).get('on')
+/** In a frame of rex-browser's page, which is told what it has to know, and shows what else waits itself. */
+const inside = new URLSearchParams(location.search).has('tab'), tell = (type, data) => { if (inside) parent.postMessage({ app: 'rex-dailies', request: id, type, ...data }, location.origin) }
+let front = true
+// Behind another tab the browser still calls this one visible, so the page around it says so.
+if (inside) {
+  document.documentElement.classList.add('inside')
+  addEventListener('message', ({ origin, source, data }) => {
+    if (origin !== location.origin || source !== parent || data?.app !== 'rex-browser' || data.type !== 'front') return
+    front = data.on
+    if (front) poll(); else video.pause()
+  })
+  // A take that is ready only now would play by itself.
+  video.addEventListener('play', () => { if (!front) video.pause() })
+}
+const post = (path, body) => fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(({ ok }) => ok, () => false)
+const make = (tag, props = {}, ...children) => { const element = Object.assign(document.createElement(tag), props); element.append(...children); return element }
+
+let info, times = [], notes = {}, shown = 0, active, online = true, used = Date.now()
+/** Changes that the Mac has not confirmed. They are kept on this device too, so that closing the page loses nothing. */
+let outbox = {}
+try { outbox = JSON.parse(localStorage.getItem(KEY)) ?? {} } catch { }
+const keep = () => { try { Object.keys(outbox).length ? localStorage.setItem(KEY, JSON.stringify(outbox)) : localStorage.removeItem(KEY) } catch { } }
+
+const clock = seconds => { const tenths = Math.floor(seconds * 100 + .001); return `${Math.floor(tenths / 6000)}:${String(Math.floor(tenths / 100) % 60).padStart(2, '0')}.${String(tenths % 100).padStart(2, '0')}` }
+/** The frame on screen at a time, by search, as frames can be spaced unevenly. */
+function frameAt(time) {
+  let low = 0, high = times.length - 1
+  while (low < high) { const middle = (low + high + 1) >> 1; times[middle] <= time + .006 ? low = middle : high = middle - 1 }
+  return low
+}
+
+// ---- The video
+
+// The browser says which frame it really shows. currentTime only says which one was asked for.
+const onFrame = (now, { mediaTime, expectedDisplayTime }) => { shown = frameAt(mediaTime); seen = { time: mediaTime, at: expectedDisplayTime }; drawTime(); video.requestVideoFrameCallback(onFrame) }
+let seen
+video.requestVideoFrameCallback(onFrame)
+
+let wanted, aim
+/** Where the next step counts from. While paused that is the last wish, as its frame may not be drawn yet. */
+const here = () => aim ?? shown
+/** Shows one frame. While one is loading only the last wish counts, so dragging stays quick. */
+function seekTo(frame) {
+  aim = wanted = Math.max(0, Math.min(times.length - 1, frame))
+  if (video.seeking) return
+  // Just inside the frame: its exact start can round to the one before, and Chrome skips a long frame from its middle on.
+  const start = times[wanted], next = times[wanted + 1] ?? start + .02
+  video.currentTime = start + Math.min(.004, (next - start) / 2)
+  wanted = undefined
+}
+video.onseeked = () => { if (wanted !== undefined) seekTo(wanted) }
+// Told a moment later, when it may already be on its way to another frame.
+video.onpause = () => { if (video.paused && !video.ended && aim === undefined) seekTo(shown); tellPlaying(false); until = undefined; draw() }
+video.onplay = () => { toRecorder({ type: 'quiet' }); tellPlaying(true); aim = seen = undefined; requestAnimationFrame(tune); if (!ending && notes[active]?.to === undefined) dropEmpty(); draw() }
+const toggle = () => { if (video.paused) ready(); cover(); video.paused ? video.play().catch(() => {}) : video.pause() }
+const step = by => { video.pause(); seekTo(here() + by) }
+$('play').onclick = toggle
+$('big').onclick = event => { event.stopPropagation(); toggle() }
+$('back').onclick = () => step(-1)
+$('forward').onclick = () => step(1)
+
+const line = $('line')
+line.onpointerdown = event => {
+  const drag = ({ clientX }) => { const { left, width } = line.getBoundingClientRect(); seekTo(frameAt(Math.max(0, Math.min(1, (clientX - left) / width)) * times.at(-1))) }
+  video.pause()
+  line.setPointerCapture(event.pointerId)
+  drag(event)
+  line.onpointermove = drag
+  line.onpointerup = line.onpointercancel = () => { line.onpointermove = null }
+}
+for (const kind of ['pointerdown', 'keydown', 'input']) addEventListener(kind, () => { used = Date.now() }, true)
+addEventListener('keydown', event => {
+  if (recorder?.isConnected && recorder.on) return
+  if (/^(TEXTAREA|BUTTON|A)$/.test(event.target.tagName) && event.key !== 'Escape') return
+  const move = by => step(event.shiftKey ? frameAt(times[here()] + by) - here() : by)
+  const action = { ' ': toggle, ArrowLeft: () => move(-1), ArrowRight: () => move(1), o: $('flip') && (() => swap(active)), Escape: () => { document.activeElement.blur(); choose() } }[event.key]
+  if (action) { event.preventDefault(); action() }
+})
+
+// ---- Takes, heard in place of the old line
+
+/** The sound of each take, by its file. */
+const sounds = {}, old = new Set()
+let speaker, playing, until, woken = 0
+/** The recorder sets the type here itself right before it asks for the microphone, which is before its message comes. */
+const recording = () => !!recorder?.isConnected && (!!recorder.on || navigator.audioSession?.type === 'play-and-record')
+/** The take of a note that plays in the draft: the one the agent gets, or the last one tried. */
+const fileOf = key => info.takes[key]?.sent?.file ? { file: info.takes[key].sent.file, url: `notes/${key}/take`, place: info.places[key] } : 'open' in (info.takes[key] ?? {}) && tried[key] ? { ...tried[key], url: tried[key].file } : undefined
+/** Called in a tap, as a browser plays sound only from there on. */
+function ready(soon) {
+  const files = Object.keys(info.takes).map(fileOf).filter(Boolean)
+  if (!files.length && !soon) return
+  speaker ??= new AudioContext()
+  if (!recording()) {
+    // Else an iPad that is set to silent plays the video, but not the take. But it refuses the microphone then.
+    if (navigator.audioSession && !soon) navigator.audioSession.type = 'playback'
+    if (speaker.state !== 'running') { speaker.resume().catch(() => {}); woken = performance.now() }
+  }
+  for (const { file, url } of files) sounds[file] ??= fetch(url).then(response => response.arrayBuffer()).then(bytes => speaker.decodeAudioData(bytes)).then(sound => sounds[file] = sound, () => { delete sounds[file] })
+}
+const stretchOf = key => { const { from, to, replaces } = notes[key] ?? {}; return replaces ?? (to === undefined ? fileOf(key)?.place?.old : { from: times[from], to: times[to] }) }
+/** Where a take plays in the video, and which part of its file. */
+function placed(key) {
+  const { file, place } = fileOf(key) ?? {}, { words } = place ?? {}
+  if (!file || !words || !notes[key]) return
+  const { from, to } = stretchOf(key), end = from + words.to - words.from
+  return { key, file, words, from, to, end: Math.max(to, end), longer: end - to }
+}
+/** When a sound with this time in the speaker's own clock is really heard, and the other way round. */
+function heardAt(at) {
+  const { contextTime, performanceTime } = speaker.getOutputTimestamp()
+  const time = contextTime + (at - performanceTime) / 1000
+  // After a rest it is still the time from before.
+  return performanceTime && Math.abs(time - speaker.currentTime) < .5 ? time : speaker.currentTime - (speaker.outputLatency ?? 0) + (at - performance.now()) / 1000
+}
+/** Before it plays, as the first picture comes after the first sound. */
+function cover() { const time = times[here()]; if (video.paused) video.muted = Object.keys(info.takes).filter(key => !old.has(key)).map(placed).some(one => one && sounds[one.file]?.duration && time >= one.from - .03 && time < one.end) }
+function hush() { try { playing?.source.stop() } catch { } playing = undefined }
+/** Runs while the video plays. Keeps the take on the picture, and the old line silent under it. */
+function tune() {
+  if (video.paused) return hush()
+  requestAnimationFrame(tune)
+  // While it wakes up, the old line stays as `cover` left it.
+  if (speaker?.state !== 'running') { if (performance.now() - woken > 1000) video.muted = false; return }
+  if (video.seeking) seen = undefined
+  if (!seen) return hush()
+  const now = performance.now(), time = seen.time + (now - seen.at) / 1000
+  if (time > until) return video.pause()
+  const one = Object.keys(info.takes).filter(key => !old.has(key)).map(placed).filter(one => one && sounds[one.file]?.duration && time < one.end && time > one.from - .6).sort((a, b) => b.from - a.from)[0]
+  video.muted = !!one && time > one.from - .03
+  if (!one) return hush()
+  // The speaker's time at which the first word belongs.
+  const start = heardAt(now) + one.from - time
+  if (playing?.file === one.file) {
+    playing.off += (start - playing.start - playing.off) * .1
+    // Before it can be heard it costs nothing to correct it.
+    if (Math.abs(playing.off) < (start > speaker.currentTime + .05 ? .004 : .025)) return
+  }
+  hush()
+  const source = new AudioBufferSourceNode(speaker, { buffer: sounds[one.file] }), late = Math.max(0, speaker.currentTime + .01 - start), left = one.words.to - one.words.from - late
+  source.connect(speaker.destination)
+  if (left > 0) source.start(start + late, one.words.from + late, left)
+  playing = { file: one.file, source, start, off: 0 }
+}
+video.onwaiting = () => { seen = undefined; hush() }
+/** From two seconds before the line, as one has to hear how it goes on. */
+function hear(key) {
+  ready()
+  video.pause()
+  const { from, end } = placed(key)
+  seekTo(frameAt(Math.max(0, from - 2)))
+  until = end + 2
+  cover()
+  video.play().catch(() => {})
+}
+
+// ---- Notes
+
+function store(key, note) {
+  outbox[key] = note?.text.trim() ? note : null
+  keep()
+  clearTimeout(store.timer)
+  store.timer = setTimeout(flush, 400)
+}
+let flushing
+async function flush(last) {
+  if (flushing && !last) return flushing
+  const send = async () => {
+    for (const [key, note] of Object.entries(outbox)) {
+      const body = JSON.stringify(note)
+      const { ok, status } = await fetch(`notes/${key}`, { method: 'PUT', body, headers: { 'content-type': 'application/json' }, keepalive: !!last })
+      // A note the server refuses stays on this device, and the person is told.
+      if (!ok) throw new Error(status)
+      if (JSON.stringify(outbox[key]) === body) { delete outbox[key]; keep() }
+    }
+  }
+  flushing = send().then(() => { online = true }, () => { online = false }).finally(() => { flushing = undefined; drawStatus() })
+  return flushing
+}
+addEventListener('pagehide', () => flush(true))
+
+/** The note whose end is being looked for. An end that it has stays until there is a new one. */
+let ending
+/** An open note without words was only a tap. */
+function dropEmpty() { if (active && !notes[active]?.text.trim()) { delete notes[active]; active = undefined } }
+function choose(key) {
+  if (active !== key) dropEmpty()
+  active = key
+  ending = undefined
+  if (key) { video.pause(); seekTo(notes[key].from) }
+  draw()
+}
+function begin(mark) {
+  const at = active && notes[active]
+  if (at && at.from === shown) { if (mark) { at.mark = mark; if (at.text.trim()) store(active, at) } }
+  else {
+    dropEmpty()
+    ending = undefined
+    active = `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+    notes[active] = { text: '', from: shown, mark }
+    // One more frame can come after the pause.
+    if (!video.paused) { video.pause(); seekTo(notes[active].from) }
+  }
+  draw()
+  // In the tap itself, or an iPad doesn't open its keyboard.
+  $('notes').querySelector('textarea')?.focus({ preventScroll: true })
+}
+$('add').onclick = () => begin()
+
+/** The line being drawn, as fractions of the picture. */
+let stroke, drew = false
+const showLine = area => { for (const line of $('drawn').children) line.setAttribute('points', area.map(({ x, y }) => `${x},${y}`).join(' ')) }
+const part = value => Math.round(Math.max(0, Math.min(1, value)) * 1e5) / 1e5
+const placeOf = ({ clientX, clientY }) => { const { left, top, width, height } = $('picture').getBoundingClientRect(); return { x: part((clientX - left) / width), y: part((clientY - top) / height) } }
+$('picture').onpointerdown = event => {
+  drew = false
+  if (event.button || event.target.closest('#big')) return
+  const start = event, picture = $('picture')
+  picture.setPointerCapture(event.pointerId)
+  picture.onpointermove = event => {
+    // A finger is never still, so a small move is still a tap.
+    if (!stroke && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) < 10) return
+    if (!stroke) { video.pause(); stroke = [placeOf(start)]; $('spot').hidden = true }
+    const place = placeOf(event), last = stroke.at(-1)
+    if (Math.hypot(place.x - last.x, place.y - last.y) > .004 && stroke.length < 1000) { stroke.push(place); showLine(stroke) }
+  }
+  picture.onpointerup = picture.onpointercancel = event => {
+    picture.onpointermove = picture.onpointerup = picture.onpointercancel = null
+    const area = stroke
+    stroke = undefined
+    if (!area) return
+    drew = true
+    if (event.type === 'pointerup' && area.length > 1) begin(area); else drawTime()
+  }
+}
+$('picture').onclick = event => {
+  if (drew) return void (drew = false)
+  if (!video.paused) return toggle()
+  begin([placeOf(event)])
+}
+
+// ---- Drawing
+
+function drawTime() {
+  if (!info) return
+  const end = times.at(-1) || 1, part = `${times[shown] / end * 100}%`
+  const head = $('head')
+  if (head) Object.assign(head.style, { left: `${(times[shown] - head.from) / head.length * 100}%`, visibility: times[shown] < head.from || times[shown] > head.from + head.length ? 'hidden' : '' })
+  $('played').style.width = $('knob').style.left = part
+  $('time').replaceChildren(clock(times[shown]), make('small', { textContent: `frame ${shown}` }))
+  line.setAttribute('aria-valuenow', shown)
+  line.setAttribute('aria-valuetext', clock(times[shown]))
+  const note = notes[active], { mark = [] } = note?.from === shown ? note : {}, [spot] = mark.length === 1 ? mark : []
+  if (!stroke) showLine(mark)
+  $('spot').hidden = !spot
+  if (spot) Object.assign($('spot').style, { left: `${spot.x * 100}%`, top: `${spot.y * 100}%` })
+  $('big').hidden = !video.paused || shown > 0 || !!active
+  if ($('until')) {
+    $('until').textContent = endOf(note)
+    $('endless').hidden = note.to === undefined
+  }
+}
+function draw() {
+  // A new strip would drop the finger that is on the old one.
+  if (!info || strip.held) return
+  $('shape').setAttribute('d', video.paused ? 'M8 5.5v13l10.5-6.5z' : 'M8 6v12M16 6v12')
+  const end = times.at(-1) || 1, mark = (from, to, kind) => {
+    const element = make('div', { className: `mark ${kind}` })
+    element.style.left = `${from / end * 100}%`
+    if (to) element.style.width = `calc(${(to - from) / end * 100}% + 8px)`
+    return element
+  }
+  const earlier = info.before?.notes ?? []
+  $('marks').replaceChildren(...earlier.map(({ time, until }) => mark(time, until, 'earlier')),
+    ...Object.entries(notes).map(([key, { from, to }]) => mark(times[from], times[to], key === active ? 'active' : '')),
+    ...active && placed(active) ? [mark(placed(active).from, placed(active).to, 'stretch')] : [])
+
+  // The card being typed in stays the same element, or the keyboard would close.
+  const open = $('notes').querySelector('.note.active'), typing = document.activeElement?.dataset?.key === active && active ? document.activeElement.closest('.note') : active && recorder?.key === active && holds(open) ? open : undefined
+  const cards = [...earlier.map(note => ({ time: note.time, make: () => earlierCard(note) })),
+    ...Object.entries(notes).map(([key, note]) => ({ time: times[note.from], make: () => key === active && typing ? typing : card(key, note) }))].sort((a, b) => a.time - b.time).map(({ make }) => make())
+  const list = $('notes')
+  if (typing?.isConnected) {
+    for (const old of [...list.children]) if (old !== typing) old.remove()
+    const at = cards.indexOf(typing)
+    typing.before(...cards.slice(0, at))
+    typing.after(...cards.slice(at + 1))
+    typing.querySelector('.when').textContent = whenOf(notes[active])
+    // Only what is above the recorder, or it would load again.
+    if (holds(typing)) $('fits').replaceWith(fitsOf(active)); else typing.querySelector('.take').replaceWith(takeOf(active))
+  } else {
+    // Pressed with a key, and pressed again where it ends.
+    const pressing = document.activeElement?.id === 'until'
+    list.replaceChildren(...cards)
+    if (pressing) $('until')?.focus({ preventScroll: true })
+  }
+  $('empty').hidden = cards.length > 0
+  layout()
+  drawTime()
+  drawStatus()
+}
+/** Its start, if all of it doesn't fit. */
+function reveal(card) {
+  card?.scrollIntoView({ block: card.offsetHeight > $('side').clientHeight ? 'start' : 'nearest' })
+  // In a small window the red button and what it does now come before the rest.
+  const label = card && recorder?.isConnected && recorder.contentDocument?.getElementById('under')
+  if (label) $('side').scrollTop += Math.max(0, recorder.getBoundingClientRect().top + label.getBoundingClientRect().bottom + 8 - $('side').getBoundingClientRect().bottom)
+}
+/** What the button for the end of a note does now. On the last frame there is nothing to play on to. */
+const endOf = ({ from, to }) => to !== undefined && ending !== active ? `Until ${clock(times[to])}` : shown > from || from === times.length - 1 ? 'Until here' : 'Until…'
+function pressEnd(event) {
+  const key = active, note = notes[key], now = endOf(note)
+  document.activeElement.blur()
+  video.pause()
+  if (now === 'Until here') { seekTo(note.to = shown); ending = undefined; if (note.text.trim()) store(key, note) }
+  else {
+    ending = key
+    if (now !== 'Until…') { if (shown <= note.from) seekTo(note.to) }
+    else { ready(); seekTo(note.from); cover(); video.play().catch(() => {}) }
+  }
+  draw()
+  // With a key, the next press is for this button too.
+  if (!event.detail) $('until').focus({ preventScroll: true })
+}
+const whenOf = ({ from, to }) => to === undefined ? clock(times[from]) : `${clock(times[from])} to ${clock(times[to])}`
+function card(key, note) {
+  const when = make('button', { className: 'when', textContent: whenOf(note), onclick: () => choose(key) })
+  if (key !== active) return make('div', { className: 'note', onclick: () => choose(key) }, when, make('p', { textContent: note.text }), ...info.takes[key] ? [takeOf(key)] : [])
+  const text = make('textarea', { value: note.text, placeholder: 'What is wrong here?', maxLength: 10_000, ariaLabel: 'Your note', oninput: () => { note.text = text.value; store(key, note); sizes(); drawStatus(); const record = $('record'); if (record) record.disabled = !text.value.trim() },
+    // The picture is taller again once the keyboard is gone.
+    onfocus: layout, onblur: () => setTimeout(layout, 50) })
+  text.dataset.key = key
+  const until = make('span', { className: 'until' }, make('button', { id: 'until', className: 'pill', title: 'Play or drag to where it ends, then press this', onclick: pressEnd }),
+    make('button', { id: 'endless', className: 'pill quiet', textContent: '×', ariaLabel: 'Take the end away', title: 'Take the end away', onclick: () => { delete note.to; ending = undefined; if (note.text.trim()) store(key, note); draw() } }))
+  const remove = make('button', { className: 'pill quiet', textContent: 'Remove', onclick: () => { giveUp(key); delete notes[key]; active = undefined; store(key, null); draw() } })
+  const record = info.recorder && !info.takes[key] ? [make('button', { id: 'record', className: 'pill', textContent: 'Record it', title: 'Say a line again for this note', disabled: !note.text.trim(), onclick: () => say(key) })] : []
+  return make('div', { className: 'note active' }, when, text, takeOf(key), make('div', { className: 'row' }, ...record, until, remove))
+}
+/** The recorder, in the note that a line is said again for. It stays the same element, as a frame that moves loads again. */
+let recorder
+/** Its takes that the agent doesn't have yet, by the key of the note. */
+const tried = {}
+/** A closer look at the timeline, with the old line and how loud the draft is. Its ends can be dragged. */
+function strip(key, place) {
+  const low = Math.max(0, place.from - 2), length = place.to + 2 - low, percent = time => `${(time - low) / length * 100}%`
+  const area = make('i'), head = make('b', { id: 'head', from: low, length }), path = document.createElementNS('http://www.w3.org/2000/svg', 'path'), svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  svg.append(path)
+  svg.setAttribute('preserveAspectRatio', 'none')
+  let { from, to } = place
+  const move = (end, time) => {
+    time = Math.round(Math.max(0, Math.min(times.at(-1), time)) * 100) / 100
+    if (end === 'from') from = Math.min(time, to - .1); else to = Math.max(time, from + .1)
+    show()
+    seekTo(frameAt(end === 'from' ? from : to))
+  }
+  const save = () => { notes[key].replaces = { from, to }; store(key, notes[key]) }
+  const [start, stop] = [['from', 'Start of the old line'], ['to', 'End of the old line']].map(([end, ariaLabel]) => make('button', { ariaLabel, onkeydown: event => {
+    const by = { ArrowLeft: -.05, ArrowRight: .05 }[event.key]
+    if (by) { event.preventDefault(); video.pause(); move(end, (end === 'from' ? from : to) + by); save() }
+  } }))
+  const show = () => { Object.assign(area.style, { left: percent(from), width: `${(to - from) / length * 100}%` }); start.style.left = percent(from); stop.style.left = percent(to) }
+  const element = make('div', { id: 'strip', onpointerdown: event => {
+    const box = element.getBoundingClientRect(), timeOf = ({ clientX }) => low + (clientX - box.left) / box.width * length, first = timeOf(event)
+    const end = Math.abs(first - from) < Math.abs(first - to) ? 'from' : 'to', off = (end === 'from' ? from : to) - first
+    // A tap far from both ends shows that moment.
+    if (Math.abs(off) / length * box.width > 24) { video.pause(); return seekTo(frameAt(first)) }
+    strip.held = true
+    video.pause()
+    element.setPointerCapture(event.pointerId)
+    element.onpointermove = event => move(end, timeOf(event) + off)
+    element.onpointerup = element.onpointercancel = () => { element.onpointermove = element.onpointerup = element.onpointercancel = null; strip.held = false; save(); draw() }
+  } }, svg, area, head, start, stop)
+  show()
+  const part = new URLSearchParams({ from: low.toFixed(2), to: (low + length).toFixed(2) }).toString()
+  strip.levels ??= {}
+  strip.levels[part] ??= fetch(`levels?${part}`).then(response => response.ok ? response.json() : [], () => [])
+  strip.levels[part].then(levels => {
+    svg.setAttribute('viewBox', `0 -1 ${length / .02} 2`)
+    path.setAttribute('d', levels.map((level, at) => { const high = Math.max(.02, Math.min(.9, (level + 55) / 45)); return `M${at} ${-high}V${high}` }).join(''))
+  })
+  return element
+}
+/** The other line, from this very moment on if it plays. */
+function swap(key) {
+  old.has(key) ? old.delete(key) : old.add(key)
+  $('flip').ariaChecked = String(!old.has(key))
+}
+/** How a take fits in the draft, with the buttons to hear it there. */
+function fitsOf(key, ...more) {
+  const place = placed(key), element = make('div', { id: 'fits' })
+  if (!place) return element
+  const button = (textContent, onclick, more) => make('button', { className: 'pill', textContent, onclick, ...more }), seconds = Math.abs(place.longer).toFixed(1)
+  const flip = make('button', { id: 'flip', role: 'switch', ariaLabel: 'Hear the new line', ariaChecked: String(!old.has(key)), title: 'Which one you hear here (O). The agent gets the new one either way', onclick: () => swap(key) }, make('span', { textContent: 'Old' }), make('span', { textContent: 'New' }))
+  const open = 'open' in info.takes[key] && !recorder?.closed, fit = seconds === '0.0' ? 'As long as the old line' : `${seconds} s ${place.longer > 0 ? 'longer' : 'shorter'} than the old line`
+  element.append(strip(key, place), ...open ? [] : [`${fit}. Preview: music under this line is muted too.`],
+    // The open recorder has a Play of its own, which does the same.
+    make('div', { className: 'row' }, flip, ...open ? [make('span', { textContent: fit })] : [button('Play', () => hear(key), { id: 'hear', className: 'pill main' })], ...more))
+  return element
+}
+/** What there is of a line they say again for a note. */
+function takeOf(key) {
+  const take = info.takes[key], row = (...buttons) => make('div', { className: 'row' }, ...buttons), part = (...children) => make('div', { className: 'take' }, ...children)
+  const button = (textContent, onclick, more) => make('button', { className: 'pill', textContent, onclick, ...more }), again = button('Record again', () => say(key))
+  if (!take) return part()
+  if (key !== active) return part('sent' in take ? 'With your recording' : 'open' in take ? 'Not finished in the recorder' : make('span', { className: 'bad', textContent: 'Not recorded' }))
+  if ('open' in take) {
+    if (!take.open) return part('Opening the recorder')
+    if (recorder?.request !== take.open) recorder = Object.assign(make('iframe', { src: `recorder/?${new URLSearchParams({ r: take.open })}&inside`, allow: 'microphone; autoplay', title: 'Recorder' }), { request: take.open, key })
+    if (recorder.closed) return part(row(button('Open the recorder', () => { recorder = undefined; draw() }, { className: 'pill main' })))
+    return part(fitsOf(key), recorder)
+  }
+  if (!take.sent) return part(make('span', { className: 'bad', textContent: `${take.failed}. ` }), row(again))
+  const said = `Recorded: “${take.sent.heard || take.sent.line || 'your line'}” `
+  return placed(key) ? part(said, fitsOf(key, again)) : part(said, row(again))
+}
+/** Whether the recorder is open in a note's card. */
+const holds = card => !!recorder?.isConnected && !!card?.contains(recorder) && info.takes[active]?.open === recorder.request && !recorder.closed
+async function say(key) {
+  const text = info.takes[key]?.sent?.line ?? notes[key].text.trim()
+  ready(true)
+  video.pause()
+  info.takes[key] = { open: null }
+  delete tried[key]
+  old.delete(key)
+  draw()
+  // The note first, as the line belongs to it.
+  while (flushing) await flushing
+  await flush()
+  if (outbox[key] || !await post(`notes/${key}/take`, { text })) { info.takes[key] = { failed: "The recorder didn't open" }; return draw() }
+  await soon(() => info.takes[key]?.open !== null)
+}
+/** Asks the Mac more often than usual, until it has what is expected. */
+async function soon(done) { for (let turn = 0; turn < 50 && !done(); turn++) { await poll(); if (!done()) await new Promise(resolve => setTimeout(resolve, 200)) } }
+const tellPlaying = on => { const take = tried[recorder?.key]; if (take) toRecorder({ type: 'playing', id: take.id, on }) }
+const toRecorder = data => recorder?.isConnected && recorder.contentWindow.postMessage({ app: 'rex-dailies', ...data }, location.origin)
+addEventListener('message', async ({ origin, source, data }) => {
+  if (origin !== location.origin || !recorder?.isConnected || source !== recorder.contentWindow || data?.app !== 'rex-recorder' || data.request !== recorder.request) return
+  const { key, request } = recorder, { type } = data
+  used = Date.now()
+  if (type === 'ready') { recorder.room = undefined; recorder.contentWindow.focus(); layout() }
+  if (type === 'height') { recorder.style.height = `${Math.min(2000, Math.max(0, data.height))}px`; layout() }
+  if (type === 'recording') { recorder.on = data.on; tell('recording', { on: data.on }); drawStatus(); if (data.on) { video.pause(); hush(); speaker?.suspend().catch(() => {}) } }
+  if (type === 'playing' && data.on || type === 'stop') video.pause()
+  if (type === 'take' || type === 'play') {
+    const words = data.speech ?? { from: 0, to: data.seconds }, place = await fetch(`notes/${key}/place?${new URLSearchParams(words)}`).then(response => response.ok ? response.json() : undefined, () => undefined)
+    if (!place || info.takes[key]?.open !== request || type === 'play' && recording()) return type === 'play' && toRecorder({ type: 'playing', id: data.id, on: false })
+    tried[key] = { file: `recorder/${data.url}`, place, id: data.id }
+    old.delete(key)
+    draw()
+    // Not after a reload, or while the next one is recorded already.
+    if (type === 'play' || data.fresh !== false && !recording()) hear(key)
+  }
+  if (type === 'used') await soon(() => info.takes[key]?.open !== request)
+  if (type === 'closed') {
+    video.pause()
+    // With a take it stays open for later. Without one there is nothing left of it.
+    if (tried[key]) recorder.closed = true
+    else await soon(() => info.takes[key]?.open !== request)
+    draw()
+  }
+})
+/** An open line whose note goes, or is sent without it, is over in the recorder too. */
+const giveUp = key => info.takes[key]?.open && post('recorder/finish', { request: info.takes[key].open })
+/** Opens what waits in another tool. */
+async function showOther(button, { app, id }) {
+  const { textContent } = button
+  Object.assign(button, { disabled: true, textContent: 'Opening' })
+  Object.assign(button, { textContent: await post('next', { app, id, on }) ? 'Opened' : "Couldn't open it" })
+  setTimeout(() => Object.assign(button, { disabled: false, textContent }), 4000)
+}
+function earlierCard({ text, time, until, still }) {
+  const element = make('div', { className: 'note earlier', onclick: () => { choose(); video.pause(); seekTo(frameAt(time)) } },
+    make('button', { className: 'when' }, `${clock(time)}${until ? ` to ${clock(until)}` : ''}`, make('small', { textContent: 'last draft' })), make('p', { textContent: text }))
+  if (still) element.append(make('img', { src: `still/before-${still}`, alt: 'How it looked in the last draft', loading: 'lazy' }))
+  return element
+}
+/** What else waits for them, in this tool first. */
+const coming = () => inside ? [] : [...info.others.map(({ id, name }) => ({ title: `Watch ${name}`, open: () => { location.href = `../${id}/${location.hash}` } })),
+  ...info.elsewhere.filter(({ id }) => !Object.values(info.takes).some(({ open }) => open === id)).map(one => ({ title: one.title, open: event => showOther(event.target, one) }))]
+function drawStatus() {
+  if (!info) return
+  const unsaved = Object.keys(outbox).length, count = Object.values(notes).filter(({ text }) => text.trim()).length
+  $('lost').hidden = online
+  $('lost').textContent = `The Mac doesn't answer right now.${unsaved ? ' You can go on: your notes stay on this device until it has them.' : ''}`
+  $('status').textContent = unsaved ? online ? `${inside ? '' : ' · '}Saving` : '' : info.waiting ? '' : ' · Not waiting right now. Your notes are kept'
+  const [next] = coming()
+  $('other').hidden = !next
+  if (next) Object.assign($('other'), { textContent: `Also waiting: ${next.title}`, onclick: next.open })
+  $('done').disabled = !!drawStatus.sending || !online || !!recorder?.isConnected && !!recorder.on
+  $('done').className = saying() ? 'pill' : 'pill main'
+  $('done').textContent = `${count ? `Send ${count} note${count > 1 ? 's' : ''}` : 'Looks good'}${saying() ? ' without the recording' : ''}`
+}
+
+/** Whether a line is still in the recorder. */
+const saying = () => Object.values(info.takes).some(take => 'open' in take)
+$('done').onclick = async () => {
+  const without = saying()
+  choose()
+  video.pause()
+  drawStatus.sending = true
+  drawStatus()
+  while (flushing) await flushing
+  await flush()
+  const status = !Object.keys(outbox).length && await fetch(`done${without ? '?without' : ''}`, { method: 'POST' }).then(({ status }) => status, () => 0)
+  drawStatus.sending = false
+  if (status === 200) { Object.keys(info.takes).forEach(giveUp); finished() }
+  // A line went to the recorder that this page didn't know of, so the button now says so.
+  else if (status === 409) poll()
+  else { online = false; drawStatus() }
+}
+function finished() {
+  if (!finished.told) { finished.told = true; tell('done') }
+  info.done = true
+  video.pause()
+  const count = Object.keys(notes).length
+  const next = coming().map(({ title, open }, i) => make('button', { className: `pill${i ? '' : ' main'}`, textContent: `${i ? '' : 'Next: '}${title}`, onclick: open }))
+  $('after').textContent = `${count ? `${count} note${count > 1 ? 's' : ''} sent.` : 'You said it looks good.'} ${next.length ? 'Something else is waiting for you.' : inside ? '' : 'You can close this page.'}`
+  // Only when something changed, or a tap could land on a button that is being replaced.
+  const list = JSON.stringify([info.others, info.elsewhere])
+  if (finished.list !== list) { finished.list = list; $('next').replaceChildren(...next) }
+  $('lost').hidden = true
+  $('app').classList.add('ended')
+  $('end').hidden = false
+}
+
+// ---- The picture's place, and the connection
+
+function layout() {
+  sizes()
+  reveal($('notes').querySelector('.active'))
+}
+const under = matchMedia('(max-width: 760px), (orientation: portrait)'), size = (name, px) => document.documentElement.style.setProperty(name, `${Math.round(px)}px`)
+/** The picture gets what the notes don't need, and the notes what the picture doesn't. */
+function sizes() {
+  const { height } = visualViewport, stage = $('stage'), side = $('side'), framed = !!recorder?.isConnected
+  size('--height', height)
+  document.body.classList.toggle('typing', document.activeElement?.tagName === 'TEXTAREA' && height < 520)
+  document.body.classList.toggle('tight', framed && height < (under.matches ? 900 : 620))
+  scrollTo(0, 0)
+  if (!info) return
+  const { width: w, height: h } = info.video, { clientWidth: width } = $('app')
+  const last = [...side.children].filter(child => child.offsetHeight).at(-1), need = last ? last.offsetTop + last.offsetHeight - side.offsetTop + 17 : 0
+  let room = side.offsetHeight
+  if (under.matches) {
+    const full = (width - 28) * h / w + 12, all = stage.offsetHeight + 12 + side.offsetHeight
+    room = all * (framed || info.takes[active] ? .6 : .45)
+    // Typing one line more doesn't move the picture. Two more do, in one step.
+    const state = JSON.stringify([active, Object.keys(notes).length, framed, info.takes[active], width, Math.round(all)])
+    if (state !== sizes.state || need > sizes.need) Object.assign(sizes, { state, need: need + (active && !framed ? 44 : 0) })
+    size('--tall', full)
+    // The recorder has a small form for little room, but it is never cut off.
+    size('--panel', framed ? Math.min(need, Math.max(room, all - Math.min(full, 150))) : Math.min(sizes.need, room))
+    room = Math.max(room, all - full)
+  } else {
+    const usual = Math.min(372, innerWidth * .38), tall = side.offsetHeight - $('controls').offsetHeight - 28
+    const wide = Math.min(460, Math.max(usual, width - 36 - tall * w / h))
+    size('--side', wide)
+    size('--tall', (width - 36 - wide) * h / w + 12)
+  }
+  const scale = Math.min(stage.clientWidth / w, stage.clientHeight / h)
+  Object.assign($('picture').style, { width: `${w * scale}px`, height: `${h * scale}px`, left: `${(stage.clientWidth - w * scale) / 2}px`, top: `${(stage.clientHeight - h * scale) / 2}px` })
+  const long = need > side.offsetHeight + 1
+  side.classList.toggle('long', long)
+  if (!long) side.scrollTop = 0
+  if (!framed) return
+  const most = Math.floor(room - (need - recorder.offsetHeight))
+  if (recorder.room !== most) toRecorder({ type: 'room', height: recorder.room = most })
+}
+visualViewport.addEventListener('resize', layout)
+visualViewport.addEventListener('scroll', () => scrollTo(0, 0))
+new ResizeObserver(layout).observe($('stage'))
+
+async function poll() {
+  if (document.hidden || !info) return
+  const busy = front && (!video.paused || Date.now() - used < 60_000)
+  try {
+    const response = await fetch(`state${busy ? '?used' : ''}`, { signal: AbortSignal.timeout(4000) })
+    if (!response.ok) throw new Error(response.status)
+    const wasDone = info.done, takes = JSON.stringify(info.takes)
+    Object.assign(info, await response.json())
+    online = true
+    // The agent asked again about this draft while its last page was still open.
+    if (wasDone && !info.done) return location.reload()
+    if (info.done) return finished()
+    if (JSON.stringify(info.takes) !== takes) draw()
+    if (Object.keys(outbox).length) flush()
+    // A video that lost its connection stays broken until it is loaded again.
+    if (video.error) { const frame = shown; video.load(); video.onloadedmetadata = () => seekTo(frame) }
+  } catch { online = false }
+  drawStatus()
+}
+setInterval(poll, 3000)
+document.addEventListener('visibilitychange', poll)
+
+async function start() {
+  try {
+    const response = await fetch('info')
+    if (!response.ok) throw new Error(response.status)
+    info = await response.json()
+  } catch { $('status').textContent = "The Mac doesn't answer right now. Trying again"; return setTimeout(start, 2000) }
+  times = info.video.times
+  line.setAttribute('aria-valuemax', times.length - 1)
+  notes = info.notes
+  for (const [key, note] of Object.entries(outbox)) if (note) notes[key] = note; else delete notes[key]
+  document.title = $('name').textContent = info.name
+  $('who').textContent = info.agent
+  if (info.done) return finished()
+  video.src = 'video'
+  layout()
+  draw()
+  tell('ready')
+  if (Object.keys(outbox).length) flush()
+}
+start()
+</script>
+</html>

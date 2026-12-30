@@ -1,0 +1,14 @@
+// !$*UTF8*$!
+{ archiveVersion = 1; classes = {}; objectVersion = 56; objects = {
+000000000000000000000001 = {isa = PBXProject; buildConfigurationList = 000000000000000000000002; compatibilityVersion = "Xcode 14.0"; mainGroup = 000000000000000000000003; targets = (000000000000000000000004); };
+000000000000000000000002 = {isa = XCConfigurationList; buildConfigurations = (000000000000000000000005); defaultConfigurationName = Debug; };
+000000000000000000000005 = {isa = XCBuildConfiguration; name = Debug; buildSettings = { }; };
+000000000000000000000003 = {isa = PBXGroup; children = (000000000000000000000006, 000000000000000000000007); sourceTree = "<group>"; };
+000000000000000000000006 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Drag.swift; sourceTree = "<group>"; };
+000000000000000000000007 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = Drag.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+000000000000000000000008 = {isa = PBXBuildFile; fileRef = 000000000000000000000006; };
+000000000000000000000009 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (000000000000000000000008); runOnlyForDeploymentPostprocessing = 0; };
+000000000000000000000004 = {isa = PBXNativeTarget; name = Drag; productName = Drag; productReference = 000000000000000000000007; productType = "com.apple.product-type.bundle.ui-testing"; buildPhases = (000000000000000000000009); buildRules = (); dependencies = (); buildConfigurationList = 00000000000000000000000A; };
+00000000000000000000000A = {isa = XCConfigurationList; buildConfigurations = (00000000000000000000000B); defaultConfigurationName = Debug; };
+00000000000000000000000B = {isa = XCBuildConfiguration; name = Debug; buildSettings = { PRODUCT_BUNDLE_IDENTIFIER = test.dailies.drag; PRODUCT_NAME = Drag; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphonesimulator iphoneos"; IPHONEOS_DEPLOYMENT_TARGET = 26.0; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; GENERATE_INFOPLIST_FILE = YES; CODE_SIGN_IDENTITY = "-"; CODE_SIGNING_REQUIRED = NO; }; };
+}; rootObject = 000000000000000000000001; }
