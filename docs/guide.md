@@ -10,6 +10,7 @@
 - **Tap the picture** to pause it, and again to mark a spot. **Draw** around something to mark an area, also while it plays.
 - **Note here** starts a note about the whole moment, without a mark.
 - **The timeline** shows where your notes are. Drag along it to look for a moment. The two arrows beside Play go one frame.
+- **The volume** is beside the time, and stays for the next draft. Where the browser doesn't let a page change it, there is no slider: use the device's own buttons.
 - **For something that lasts a while**, start the note where it begins and press **Until…**: it plays on. Press **Until here** where it ends, or drag
   there first. The button then shows the end: press it to change that, or **×** to take it away.
 - **Tap a note** to go to its frame and change it. **Remove** deletes it.

@@ -49,7 +49,7 @@
   #big svg { width: 36px; height: 36px; }
   #play svg, #big svg { fill: currentColor; }
 
-  #controls { grid-area: controls; justify-self: center; width: 100%; padding: 4px 16px 10px; }
+  #controls { grid-area: controls; justify-self: center; width: 100%; container-type: inline-size; padding: 4px 16px 10px; }
   #line { position: relative; height: 44px; cursor: pointer; touch-action: none; }
   #line::before { content: ""; position: absolute; inset: 20px 0 auto; height: 4px; border-radius: 2px; background: var(--bar); opacity: .5; }
   #played { position: absolute; left: 0; top: 20px; height: 4px; border-radius: 2px; background: var(--ink); }
@@ -63,6 +63,11 @@
   .transport button { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; }
   .transport #play { width: 52px; height: 52px; background: var(--ink); color: var(--canvas); }
   #add { justify-self: end; }
+  .left { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  #loud { flex: 0 1 124px; display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); }
+  #volume { flex: 1; width: 0; min-width: 0; height: 44px; margin: 0; accent-color: var(--ink); cursor: pointer; }
+  @container (max-width: 560px) { #loud svg { display: none; } }
+  @container (max-width: 430px) { #loud { display: none; } }
   #time { font-weight: 600; line-height: 1.25; font-variant-numeric: tabular-nums; }
   #time small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
 
@@ -146,7 +151,7 @@
   <div id="controls" class="pane">
     <div id="line" role="slider" tabindex="0" aria-label="Position in the video"><div id="played"></div><div id="marks"></div><div id="knob"></div></div>
     <div class="buttons">
-      <div id="time"></div>
+      <div class="left"><div id="time"></div><label id="loud" title="Volume" hidden><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/></svg><input id="volume" type="range" min="0" max="1" step="0.05" aria-label="Volume"></label></div>
       <div class="transport">
         <button id="back" aria-label="One frame back"><svg viewBox="0 0 24 24"><path d="M15 6l-7 6 7 6M18.5 6v12"/></svg></button>
         <button id="play" aria-label="Play or pause"><svg viewBox="0 0 24 24"><path id="shape" d="M8 5.5v13l10.5-6.5z"/></svg></button>
@@ -234,10 +239,23 @@ line.onpointerdown = event => {
   line.onpointermove = drag
   line.onpointerup = line.onpointercancel = () => { line.onpointermove = null }
 }
+const LOUD = 'rex-dailies volume', setVolume = value => { video.volume = value; if (playing) playing.gain.gain.value = value }
+$('volume').oninput = ({ target }) => { setVolume(+target.value); try { localStorage.setItem(LOUD, target.value) } catch { } }
+// Else the keys for the video would go on changing the volume.
+$('volume').onpointerup = ({ target }) => target.blur()
+// Some iPads leave the volume to their own buttons, and drop a value a moment after they took it.
+video.volume = .5
+setTimeout(() => {
+  if (video.volume !== .5) return
+  let saved
+  try { saved = localStorage.getItem(LOUD) } catch { }
+  setVolume($('volume').value = saved ?? 1)
+  $('loud').hidden = false
+}, 50)
 for (const kind of ['pointerdown', 'keydown', 'input']) addEventListener(kind, () => { used = Date.now() }, true)
 addEventListener('keydown', event => {
   if (info?.done || recorder?.isConnected && recorder.on) return
-  if (/^(TEXTAREA|BUTTON|A)$/.test(event.target.tagName) && event.key !== 'Escape') return
+  if (/^(TEXTAREA|INPUT|BUTTON|A)$/.test(event.target.tagName) && event.key !== 'Escape') return
   const move = by => step(event.shiftKey ? frameAt(times[here()] + by) - here() : by)
   const action = { ' ': toggle, ArrowLeft: () => move(-1), ArrowRight: () => move(1), o: $('flip') && (() => swap(active)), Escape: () => { document.activeElement.blur(); choose() } }[event.key]
   if (action) { event.preventDefault(); action() }
@@ -304,9 +322,10 @@ function tune() {
   }
   hush()
   const source = new AudioBufferSourceNode(speaker, { buffer: sounds[one.file] }), late = Math.max(0, speaker.currentTime + .01 - start), left = one.words.to - one.words.from - late
-  source.connect(speaker.destination)
+  const gain = new GainNode(speaker, { gain: video.volume })
+  source.connect(gain).connect(speaker.destination)
   if (left > 0) source.start(start + late, one.words.from + late, left)
-  playing = { file: one.file, source, start, off: 0 }
+  playing = { file: one.file, source, gain, start, off: 0 }
 }
 video.onwaiting = () => { seen = undefined; hush() }
 /** From two seconds before the line, as one has to hear how it goes on. */

@@ -163,6 +163,20 @@ alone('the end of a stretch: always there, shown, changed and taken away', async
   assert.deepEqual(page.errors, [])
 })
 
+alone('the volume: set, kept for the next time, and no key gets lost in it', async ({ folder, ask, open }) => {
+  const asked = ask(clip(join(folder, 'loud.mp4'), '30.mp4'), '--no-open'), page = await open(await asked.link())
+  await until('the slider', () => page.js(`$('volume').checkVisibility()`)); assert.equal(await page.js('video.volume'), 1)
+  const [x, y, w, h] = await page.js(`(() => { const r = $('volume').getBoundingClientRect(); return [r.x, r.y, r.width, r.height] })()`)
+  await page.click(x + w * .3, y + h / 2)
+  const volume = await page.js('video.volume'); assert.ok(volume > .1 && volume < .5, String(volume))
+  const before = await page.js('shown')
+  for (const type of ['keyDown', 'keyUp']) await page.send('Input.dispatchKeyEvent', { type, key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 })
+  await until('the next frame', () => page.js(`shown === ${before + 1}`)); assert.equal(await page.js('video.volume'), volume)
+  const again = await open(await asked.link())
+  await until('the same volume', () => again.js(`video.volume === ${volume} && +$('volume').value === ${volume}`))
+  assert.deepEqual([...page.errors, ...again.errors], [])
+})
+
 alone('a stretch, a changed note, a removed one, and the next draft shows them', async ({ folder, stopServer, ask, open }) => {
   const draft = clip(join(folder, 'v1.mp4'), '30.mp4'), asked = ask(draft, '--no-open'), page = await open(await asked.link())
   await page.js('seekTo(30)'); await wait(200)

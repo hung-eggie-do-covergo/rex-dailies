@@ -64,6 +64,11 @@ try {
   assert.equal(first[1000].length, 4, 'the old line is not heard'); assert.ok(first[1000][3] - first[3000][1] < 2.4, 'it stops two seconds after the line'); assert.equal(first[3000].length, 2, 'the take is heard in one piece')
   near(start - end, 1, 'its start'); near(next - stop, .9, 'its end')
 
+  // Silent means the take too, which doesn't play through the video.
+  await page.js(`$('volume').value = 0; $('volume').oninput({ target: $('volume') })`)
+  assert.deepEqual(await listen(async () => { await page.on('#hear'); await until('it to play', () => page.js('!!playing')); await until('it to stop by itself', () => page.js('video.paused')); await wait(400) }), { 1000: [], 3000: [] }, 'volume 0 is silent')
+  await page.js(`$('volume').value = 1; $('volume').oninput({ target: $('volume') })`)
+
   await page.js('video.pause()'); await wait(300)
   if (process.env.SHOTS) for (const [name, look] of Object.entries({ light: {}, dark: { dark: true }, phone: { width: 390, height: 844 } })) { await page.look({ width: 1180, height: 820, ...look }); await wait(400); await page.shot(join(process.env.SHOTS, `t-${name}.png`)) }
   await page.look({ width: 1180, height: 820 })
