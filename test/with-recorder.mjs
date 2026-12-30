@@ -62,7 +62,7 @@ await sleep(800); await draft('video.pause()')
 await page.click('Close'); await until(() => draft('!recorder.isConnected'), 'it to close'); page.framed = false
 await page.says('without the recording'); await page.click('Open the recorder'); page.framed = true; await page.says('Use this take'); step('closed with a take, it opens again')
 await page.click('Use this take'); page.framed = false
-await page.says('Recorded: '); await shot('used'); assert.equal(await draft(`$('flip').ariaChecked`), 'true')
+await page.says('Record again'); await shot('used'); assert.equal(await draft(`$('flip').ariaChecked`), 'true')
 const first = await draft('info.takes[active].sent'); assert.ok(existsSync(first.file) && samples(first.file).data.length > 48_000)
 step(`the note has it: ${JSON.stringify(first)}`)
 

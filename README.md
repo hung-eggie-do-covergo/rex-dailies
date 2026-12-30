@@ -1,12 +1,27 @@
 ![rex-dailies: point at the frame, your agent gets the note](docs/banner.png)
 
-# <img src="docs/logo.svg" width="36" alt=""> rex-dailies
+# rex-dailies
 
 **Point at the frame. Your agent gets the note.** Local-first, open source, and in any Rex session.
 
 Your coding agent has cut a video, and you want to say what is wrong with it. The draft opens on the device in front of you, through the
 [Rex](https://www.superlogical.com/rex) app. You pause, tap the spot or draw around it, and type. Your agent gets your words with the exact
 frame, the time, the place in the picture and a still, and makes the next draft.
+
+<table>
+<tr>
+<th width="50%">You point, it gets the note</th>
+<th width="50%">Say a line again, right in the draft</th>
+</tr>
+<tr>
+<td><img src="docs/point.gif" alt="On an iPad, an agent in a Rex session says that the first cut is ready, and the film opens over the terminal. A person pauses where a coffee cup stands on a rock, taps the cup, types &quot;Who left a coffee cup in the Jurassic?&quot; and taps Send. Back in the terminal the agent has the words, the frame and the place, and says it takes the cup out."></td>
+<td><img src="docs/say-again.gif" alt="A person writes the line &quot;Long before coffee was invented.&quot; in a note on the draft and taps Record it. The recorder opens in the note and says Speak. After Stop, the draft plays with the new line in place of the old one, and they tap Use this take."></td>
+</tr>
+<tr>
+<td valign="top"><em>On a real iPad, with a made-up film. The taps and the agent's words are scripted, and the waiting is cut out.</em></td>
+<td valign="top"><em>The real page with rex-recorder in it. The taps are scripted, and the voice is the Mac's.</em></td>
+</tr>
+</table>
 
 ## Good to know
 
@@ -64,12 +79,18 @@ rex-dailies draft.mp4
 
 ## Better together
 
-Three tools for you and your agents, all through Rex. Each works alone. Together they take turns, so that no page opens over what you are doing.
+Each of the three tools works alone. Together they take turns, so that no page opens over what you are doing.
 
-- [rex-browser](https://github.com/hung-eggie-do-covergo/rex-browser) is a browser you and your agents share. With it, a draft is a tab beside
-  everything else.
-- [rex-recorder](https://github.com/hung-eggie-do-covergo/rex-recorder) gets your voice whenever an agent needs it. With it, you say a line again right in the draft.
-- **rex-dailies** shows you a draft video and brings back your notes.
+<table>
+<tr>
+<td width="50%"><a href="https://github.com/hung-eggie-do-covergo/rex-recorder"><img src="docs/better-with-rex-recorder.png" alt="Better with rex-recorder: a line was said again inside a note on the draft. It says Recorded, and the new line is chosen over the old one."></a></td>
+<td width="50%"><a href="https://github.com/hung-eggie-do-covergo/rex-browser"><img src="docs/better-with-rex-browser.png" alt="Better with rex-browser: the draft of a film with a dinosaur is a tab in the browser's page, with a note about a coffee cup."></a></td>
+</tr>
+<tr>
+<td valign="top"><a href="https://github.com/hung-eggie-do-covergo/rex-recorder">rex-recorder</a> gets your voice whenever an agent needs it.</td>
+<td valign="top"><a href="https://github.com/hung-eggie-do-covergo/rex-browser">rex-browser</a> is a browser you and your agents share.</td>
+</tr>
+</table>
 
 ## License
 

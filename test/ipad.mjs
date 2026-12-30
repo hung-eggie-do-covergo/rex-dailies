@@ -2,7 +2,7 @@
 // Run with: node test/ipad.mjs REX-BROWSER-FOLDER SIMULATOR-ID WORK-FOLDER   (the simulator is booted, and Drag is built there, as docs/testing.md says)
 import { execFileSync, spawn } from 'node:child_process'
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { until } from './browser.mjs'
 import { ask, opened, stop } from './together.mjs'
 
@@ -25,9 +25,9 @@ const watch = `const sleep = ms => new Promise(r => setTimeout(r, ms)), D = () =
   } catch (error) { return JSON.stringify({ error: String(error), steps, text: document.body.innerText.slice(0, 200) }) }`
 try {
   mkdirSync(app, { recursive: true })
-  execFileSync('xcrun', ['-sdk', 'iphonesimulator', 'swiftc', '-target', 'arm64-apple-ios26.0-simulator', resolve('../rex-recorder/tests/webkit/main.swift'), '-o', join(app, 'Harness')])
+  execFileSync('xcrun', ['-sdk', 'iphonesimulator', 'swiftc', '-target', 'arm64-apple-ios26.0-simulator', '-parse-as-library', new URL('webkit/Harness.swift', import.meta.url).pathname, '-o', join(app, 'Harness')])
   const keys = { CFBundleIdentifier: id, CFBundleExecutable: 'Harness', CFBundleName: 'Harness', CFBundleVersion: '1', CFBundleShortVersionString: '1', MinimumOSVersion: '26.0', NSMicrophoneUsageDescription: 'Test' }
-  writeFileSync(join(app, 'Info.plist'), `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>${Object.entries(keys).map(([key, value]) => `<key>${key}</key><string>${value}</string>`).join('')}<key>UIDeviceFamily</key><array><integer>2</integer></array><key>UILaunchScreen</key><dict/><key>UISupportedInterfaceOrientations</key><array>${['Portrait', 'PortraitUpsideDown', 'LandscapeLeft', 'LandscapeRight'].map(way => `<string>UIInterfaceOrientation${way}</string>`).join('')}</array><key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict></dict></plist>`)
+  writeFileSync(join(app, 'Info.plist'), `<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>${Object.entries(keys).map(([key, value]) => `<key>${key}</key><string>${value}</string>`).join('')}<key>UIDeviceFamily</key><array><integer>2</integer></array><key>UILaunchScreen</key><dict/><key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict><key>UISupportedInterfaceOrientations</key><array>${['Portrait', 'PortraitUpsideDown', 'LandscapeLeft', 'LandscapeRight'].map(way => `<string>UIInterfaceOrientation${way}</string>`).join('')}</array><key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict></dict></plist>`)
   execFileSync('codesign', ['-s', '-', '-f', app], { stdio: 'ignore' }); execFileSync('xcrun', ['simctl', 'install', simulator, app])
   ask('draft.mp4', '30.mp4'); const link = /url=(\S+)/.exec(await until('a page to open', () => opened()[0], 30_000))[1]
   let said = ''

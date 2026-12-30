@@ -39,7 +39,7 @@
   #other { min-width: 0; color: var(--muted); display: block; overflow: hidden; text-overflow: ellipsis; }
 
   #stage { grid-area: stage; position: relative; margin: 6px; min-height: 0; }
-  #picture { position: absolute; background: #000; border-radius: 12px; box-shadow: 0 0 0 1px var(--line), 0 3px 10px -4px #28143c2e; cursor: crosshair; touch-action: none; }
+  #picture { position: absolute; background: var(--soft); border-radius: 12px; box-shadow: 0 0 0 1px var(--line), 0 3px 10px -4px #28143c2e; cursor: crosshair; touch-action: none; }
   video { width: 100%; height: 100%; display: block; border-radius: 12px; }
   #drawn { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   #drawn polyline { vector-effect: non-scaling-stroke; stroke: var(--casing); stroke-width: 8; }
@@ -108,11 +108,13 @@
   #strip b { position: absolute; inset: 0 auto; width: 2px; background: var(--ink); }
   #strip button { position: absolute; top: 0; width: 44px; height: 100%; margin-left: -22px; cursor: ew-resize; }
 
-  #end { grid-area: 3 / 1 / 6 / 3; display: grid; place-content: center; justify-items: center; padding: 24px; text-align: center; }
+  #end { grid-area: 3 / 1 / 6 / 3; z-index: 9; display: grid; place-content: center; justify-items: center; padding: 24px; text-align: center; }
   #end h2 { font-weight: 500; font-size: clamp(26px, 4vw, 40px); line-height: 1.12; letter-spacing: -.035em; margin: 0 0 8px; text-wrap: balance; }
   #end p { font-size: 17px; margin: 0 0 20px; max-width: 34em; color: var(--muted); text-wrap: pretty; }
   #next { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-  .ended :is(#stage, #controls, #side, #done, #other) { display: none; }
+  /* It lies over the video: WebKit takes a hidden one away a frame before it draws what replaces it. */
+  .ended :is(#controls, #side) { visibility: hidden; }
+  .ended :is(#done, #other) { display: none; }
 
   @media (pointer: coarse) { .pill, #flip { min-height: 44px; } #endless { min-width: 44px; } }
   @media (max-width: 760px), (orientation: portrait) {
@@ -234,7 +236,7 @@ line.onpointerdown = event => {
 }
 for (const kind of ['pointerdown', 'keydown', 'input']) addEventListener(kind, () => { used = Date.now() }, true)
 addEventListener('keydown', event => {
-  if (recorder?.isConnected && recorder.on) return
+  if (info?.done || recorder?.isConnected && recorder.on) return
   if (/^(TEXTAREA|BUTTON|A)$/.test(event.target.tagName) && event.key !== 'Escape') return
   const move = by => step(event.shiftKey ? frameAt(times[here()] + by) - here() : by)
   const action = { ' ': toggle, ArrowLeft: () => move(-1), ArrowRight: () => move(1), o: $('flip') && (() => swap(active)), Escape: () => { document.activeElement.blur(); choose() } }[event.key]
@@ -574,7 +576,7 @@ function takeOf(key) {
     return part(fitsOf(key), recorder)
   }
   if (!take.sent) return part(make('span', { className: 'bad', textContent: `${take.failed}. ` }), row(again))
-  const said = `Recorded: “${take.sent.heard || take.sent.line || 'your line'}” `
+  const words = take.sent.heard || take.sent.line, said = words ? `Recorded: “${words}” ` : 'Recorded, word for word. '
   return placed(key) ? part(said, fitsOf(key, again)) : part(said, row(again))
 }
 /** Whether the recorder is open in a note's card. */
@@ -684,6 +686,7 @@ function finished() {
   if (finished.list !== list) { finished.list = list; $('next').replaceChildren(...next) }
   $('lost').hidden = true
   $('app').classList.add('ended')
+  $('stage').inert = true
   $('end').hidden = false
 }
 

@@ -23,7 +23,7 @@ node test/with-browser.mjs       # a draft as a tab in the page of the real rex-
 node test/sizes.mjs              # how the picture and the notes share the window, from a phone to a big screen, and finger drags
 ```
 
-Finger drags in WebKit need Xcode and both folders. They run on a simulated iPad with a made-up microphone (WORK is an empty folder):
+Finger drags in WebKit need Xcode, and the folders of the other two. They run on a simulated iPad with a made-up microphone (WORK is an empty folder):
 
 ```sh
 SIM=$(xcrun simctl create test com.apple.CoreSimulator.SimDeviceType.iPad-mini-A17-Pro) && xcrun simctl boot $SIM
@@ -31,10 +31,15 @@ xcodebuild build-for-testing -quiet -project test/webkit/Drag.xcodeproj -scheme 
 node test/ipad.mjs ../rex-browser $SIM WORK; xcrun simctl delete $SIM
 ```
 
-## The banner
+## The pictures
 
-It is made from the real page and a made-up film, `docs/banner/scene.svg`:
+They are made from the real page and a made-up film, `docs/banner/scene.svg`:
 
 ```sh
 node docs/banner/page.mjs WORK && node docs/banner/banner.mjs docs/logo.svg rex-dailies "Point at the frame." "Your agent gets the note." "Draft videos, on your iPad or laptop." WORK/page.png docs/banner.png
+node docs/banner/clips.mjs point WORK/point.gif       # in Chrome
+node docs/banner/clips.mjs say WORK/say-again.gif     # also the draft with the recorder, for a badge
+node docs/banner/clips.mjs film WORK/film.mp4 && node docs/banner/tab.mjs ../rex-browser WORK/film.mp4 WORK/tab.png     # a draft in rex-browser, for a badge
 ```
+
+`docs/point.gif` was filmed on a real iPad, and the waiting was cut out. The first command for a clip makes the same scene in Chrome.

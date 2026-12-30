@@ -19,7 +19,7 @@ script('rex-browser-do', `exec '${code}/rex-browser-do' --profile '${folder}/pro
 const program = process.env.DAILIES ?? new URL('../target/release/rex-dailies', import.meta.url).pathname; symlinkSync(program, join(bin, 'rex-dailies'))
 symlinkSync(process.env.PROGRAM ?? execFileSync('which', ['rex-recorder'], { encoding: 'utf8' }).trim(), join(bin, 'rex-recorder'))
 const { REX_BLOCK, CLAUDE_JOB_DIR, CLAUDE_CODE_SESSION_ID, ...rest } = process.env, ports = String(30000 + process.pid % 9000)
-const env = { ...rest, PATH: `${bin}:${rest.PATH}`, REX_WAITING_HOME: queue, REX_DAILIES_HOME: join(folder, 'review'), REX_RECORDER_HOME: join(folder, 'recorder'), REX_RECORDER_PORT: ports }
+export const env = { ...rest, PATH: `${bin}:${rest.PATH}`, REX_WAITING_HOME: queue, REX_DAILIES_HOME: join(folder, 'review'), REX_RECORDER_HOME: join(folder, 'recorder'), REX_RECORDER_PORT: ports }
 export const agents = [], ask = (name, source) => {
   const child = spawn(program, [clip(join(folder, name), source, 9)], { env, cwd: folder }), asked = { child, out: '', log: '' }
   child.stdout.on('data', data => { asked.out += data }); child.stderr.on('data', data => { asked.log += data })
