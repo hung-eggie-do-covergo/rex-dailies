@@ -2,7 +2,7 @@
 
 ## Build it
 
-This needs [Rust](https://rustup.rs). `./package.sh` makes the package in `dist`. Then go on as under [Install](../README.md#install), with that file.
+This needs [Rust](https://rustup.rs). `./package.sh` makes the package in `dist`. [Install](install.md#from-the-source) says how to go on.
 
 ## Test it
 
@@ -12,7 +12,7 @@ These also need Node, Google Chrome and ffmpeg. They use homes of their own and 
 cargo test                       # the logic, and every kind of frame rate
 cargo build --release && node --test test/flow.test.mjs   # the whole way
 node test/sync.mjs               # whether a take plays where it belongs, measured
-./package.sh && node test/package.mjs   # the lines under Install, word for word, in an empty home, then an update with a draft open
+./package.sh && node test/package.mjs   # the lines under Install, in an empty home and from a server here, then an update with a draft open
 ```
 
 With the other tools, whose code is expected in `../rex-recorder` and `../rex-browser`:

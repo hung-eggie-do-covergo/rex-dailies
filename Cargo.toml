@@ -2,6 +2,7 @@
 name = "rex-dailies"
 version = "0.1.0"
 edition = "2024"
+license = "Apache-2.0"
 description = "Show a draft video to a person on any device through Rex, and get back notes with the exact frame and spot"
 publish = false
 

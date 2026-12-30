@@ -186,6 +186,7 @@ async fn main() {
         // For rex-browser, whose page has the others as tabs.
         ["link"] => running().await.map(|Address { port, token }| format!("http://localhost:{port}/{token}/")),
         ["show-waiting", ..] => show(&args[1..]).await,
+        ["--version"] => Ok(concat!("rex-dailies ", env!("CARGO_PKG_VERSION")).into()),
         _ if words.contains(&"--help") || words.contains(&"-h") => Ok(USAGE.into()),
         _ => match options(args.into_iter()) {
             Some(options) => wait(options).await,

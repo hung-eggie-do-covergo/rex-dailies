@@ -2,7 +2,7 @@
 
 # <img src="docs/logo.svg" width="36" alt=""> rex-dailies
 
-**Point at the frame. Your agent gets the note.** Local-first, on your iPad or laptop, and in any Rex session.
+**Point at the frame. Your agent gets the note.** Local-first, open source, and in any Rex session.
 
 Your coding agent has cut a video, and you want to say what is wrong with it. The draft opens on the device in front of you, through the
 [Rex](https://www.superlogical.com/rex) app. You pause, tap the spot or draw around it, and type. Your agent gets your words with the exact
@@ -12,7 +12,7 @@ frame, the time, the place in the picture and a still, and makes the next draft.
 
 **It only works with Rex, and it only works because of Rex.** Rex opens the draft on your other devices and carries it there from your Mac.
 
-It isn't made by the people behind Rex.
+It isn't made by the people behind Rex, and the dinosaur in the logo is based on theirs.
 
 **Only this Mac can reach the page, and your devices through Rex.** The link holds a secret that stays the same, so don't share it. Drafts and
 notes stay on your Mac.
@@ -20,13 +20,11 @@ notes stay on your Mac.
 ## Install
 
 You need a Mac with Apple silicon, [ffmpeg](https://ffmpeg.org) (`brew install ffmpeg`), and Rex on the Mac and on the device you want to watch
-on. It was tried on macOS 27.
-
-With the package, `rex-dailies-macos-arm64.tar.gz`, in your Downloads:
+on. Only macOS 27 has been tried.
 
 ```sh
-mkdir -p ~/.local/share/rex-dailies && cd ~/.local/share/rex-dailies
-tar xzf ~/Downloads/rex-dailies-macos-arm64.tar.gz
+mkdir rex-dailies && cd rex-dailies
+curl -L https://github.com/hung-eggie-do-covergo/rex-dailies/releases/latest/download/rex-dailies-macos-arm64.tar.gz | tar xz
 ```
 
 Then let your agent use it, here Claude Code:
@@ -37,22 +35,9 @@ ln -s "$PWD/rex-dailies" ~/.local/bin/
 ln -s "$PWD/skill/rex-dailies" ~/.claude/skills/
 ```
 
-`~/.local/bin` has to be in your `PATH`. An agent that is already running may need a new session to see the skill.
-
 In Rex on the device, turn on **Remote Control** in the settings. That lets the Mac open a page there.
 
-**If a browser downloaded the package**, macOS blocks the program until you allow it once. Do this before an agent uses it, as its command
-would only hang:
-
-1. Run `rex-dailies --help`. macOS says it can't check the file. Click **Done**.
-2. Open **System Settings > Privacy & Security**, scroll down to the message about rex-dailies, and click **Open Anyway**.
-3. Run `rex-dailies --help` again, and allow it if macOS asks once more.
-
-**Update:** unpack the new package in the same folder, with the same `cd` and `tar`. What runs changes over by itself within 15 seconds, also with
-a draft open.
-
-**Uninstall:** `rm ~/.local/bin/rex-dailies ~/.claude/skills/rex-dailies`, then delete `~/.local/share/rex-dailies`. Your notes and stills are in
-`~/Library/Application Support/rex-dailies`: delete that too if you don't want to keep them.
+[More on installing](docs/install.md): downloading it by hand, building it, updating and uninstalling.
 
 ## Use
 
@@ -83,5 +68,10 @@ Three tools for you and your agents, all through Rex. Each works alone. Together
 
 - [rex-browser](https://github.com/hung-eggie-do-covergo/rex-browser) is a browser you and your agents share. With it, a draft is a tab beside
   everything else.
-- **rex-recorder** gets your voice whenever an agent needs it. With it, you say a line again right in the draft.
+- [rex-recorder](https://github.com/hung-eggie-do-covergo/rex-recorder) gets your voice whenever an agent needs it. With it, you say a line again right in the draft.
 - **rex-dailies** shows you a draft video and brings back your notes.
+
+## License
+
+[Apache-2.0](LICENSE). The download also has the licenses of the software inside it, in `LICENSE-crates`. Not affiliated with Superlogical or
+Anthropic.

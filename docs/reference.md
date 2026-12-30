@@ -18,6 +18,8 @@ rex-dailies DRAFT [--after EARLIER] [--on DEVICE] [--no-open] [--again]
 | `--no-open` | Only print the link, for a person to open from a Rex terminal, or for a test on this Mac |
 | `--again` | Ask again about a draft they already finished. Their notes are still there |
 
+`rex-dailies --help` prints the options, and `rex-dailies --version` the version.
+
 ## For agents
 
 1. **Run it in the background.** It ends when the person is done, which can take hours. Before it opens, it makes a copy to play: about 10 seconds

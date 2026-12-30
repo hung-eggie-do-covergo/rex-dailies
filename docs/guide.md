@@ -3,7 +3,7 @@
 [The page](#the-page) · [Say a line again](#say-a-line-again) · [The next draft](#the-next-draft) · [When it opens](#when-it-opens) ·
 [What is kept](#what-is-kept) · [Safety](#safety) · [What doesn't work](#what-doesnt-work) · [When something is wrong](#when-something-is-wrong)
 
-[Install](../README.md#install) comes first. [The reference](reference.md) has every option, and [how it works](design.md) explains the design.
+[Install](install.md) comes first. [The reference](reference.md) has every option, and [how it works](design.md) explains the design.
 
 ## The page
 
@@ -79,4 +79,4 @@ This guards against mistakes, not against a malicious program: anything running 
 | `ffprobe is missing on this Mac` | `brew install ffmpeg` |
 | `The Mac doesn't answer right now`, on the page | Go on: your notes are kept on the device. Check that the Mac is awake and Rex is connected. |
 | `The copy to play doesn't match the draft` | Its frames would be counted wrong, so it isn't shown. Have the agent render it again. |
-| Nothing at all, and the command hangs | macOS may be blocking it. See [Install](../README.md#install). |
+| Nothing at all, and the command hangs | macOS may be blocking it. See [By hand](install.md#by-hand). |
