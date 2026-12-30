@@ -1,5 +1,5 @@
 // Drags a finger over the notes and the recorder on a simulated iPad, in WebKit, with a made-up microphone and no sound. Nothing may move when it fits.
-// Run with: node test/ipad.mjs REX-BROWSER-FOLDER SIMULATOR-ID WORK-FOLDER   (the simulator is booted, and Drag is built there, as the README says)
+// Run with: node test/ipad.mjs REX-BROWSER-FOLDER SIMULATOR-ID WORK-FOLDER   (the simulator is booted, and Drag is built there, as docs/testing.md says)
 import { execFileSync, spawn } from 'node:child_process'
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'

@@ -1,71 +1,28 @@
 ![rex-dailies: point at the frame, your agent gets the note](docs/banner.png)
 
-# rex-dailies
+# <img src="docs/logo.svg" width="36" alt=""> rex-dailies
 
-Show a draft video to a person on the device they are holding, and get back what is wrong, with the exact frame and spot.
+**Point at the frame. Your agent gets the note.** Local-first, on your iPad or laptop, and in any Rex session.
 
-```sh
-rex-dailies draft.mp4
-```
+Your coding agent has cut a video, and you want to say what is wrong with it. The draft opens on the device in front of you, through the
+[Rex](https://www.superlogical.com/rex) app. You pause, tap the spot or draw around it, and type. Your agent gets your words with the exact
+frame, the time, the place in the picture and a still, and makes the next draft.
 
-It opens the draft on their iPad or laptop through [Rex](https://www.superlogical.com/rex), and waits. They play it, pause, tap a spot or draw around it, type, and press **Send**. The command then ends with their notes:
+## Good to know
 
-```json
-{"draft":"/videos/draft.mp4","size":[1920,1080],"stills":"/…/reviews/37d7bbe1cad0","notes":[
-{"text":"Too long without anything moving","time":133.333,"frame":4000,"until":{"time":146.667,"frame":4400},"still":"n1.jpg"},
-{"text":"Wrong logo","time":303.333,"frame":9100,"x":1343,"y":646,"still":"n2.jpg"}]}
-```
+**It only works with Rex, and it only works because of Rex.** Rex opens the draft on your other devices and carries it there from your Mac.
 
-With `rex-recorder` installed, they can also say a line again inside a note, and hear it in the draft at once. That note has `take`, as `rex-recorder` answers it, and `replaces`: the seconds of the draft it goes over.
+It is a prototype: one person has used it, on one Mac, a MacBook and an iPad. It isn't made by the people behind Rex.
 
-It is one line without spaces, as an agent pays for each character.
-
-| | |
-| --- | --- |
-| `size` | Width and height of the draft. `x`, `y` and `area` count in its pixels |
-| `time` | Seconds from the start of the draft |
-| `frame` | The first frame is 0, as in ffmpeg's `select=eq(n\,9100)` |
-| `until` | Only when the note is about a stretch: the last frame they marked. They mark by hand, so your cut may be a little before or after |
-| `x`, `y` | Only when they tapped a spot |
-| `area` | Only when they drew around something: the box around it, as left, top, width, height |
-| `still` | A file in the folder `stills`: that frame, at most 1024 pixels wide or high, with the ring or their drawing on it. Missing if it couldn't be made |
-
-An empty `notes` means they looked and it is good. Only notes on this draft are in it: what is still wrong from an earlier one, they write again.
-
-## For agents
-
-1. **Run it in the background.** It ends when the person is done, which can take hours. Before it opens, it makes a copy to play: about 10 seconds for each minute of video. It says "Their page is open" on stderr once the page has really loaded on their device. With no device connected, it waits for one.
-2. **Open the `still`** of a note with a spot or an area, or when the words aren't enough. "This" and "here" in a note mean what is ringed or drawn around, or without that the whole moment.
-3. **Show the next draft with their earlier notes**, so that they can see what was dealt with. If you rendered over the same file, that happens by itself. If it has a new name, say which one came before:
-
-   ```sh
-   rex-dailies draft-17.mp4 --after draft-16.mp4
-   ```
-
-   Their old notes are shown at their old times. If your cut moved things, say so in your own chat with them: the page has no place for it.
-4. **If it was cut off, run the same command again.** Their page keeps working meanwhile and no note is lost. If they were done in the meantime, the notes are printed at once.
-
-Results go to stdout, everything else to stderr. Exit code 0: they are done. 1: it didn't work, and stderr says why. 2: wrong use.
-
-| Option | |
-| --- | --- |
-| `--on DEVICE` | Part of a name from `rex client ls`. Without it, the device that connected last |
-| `--no-open` | Only print the link, for a person to open from a Rex terminal, or for a test on this Mac |
-| `--again` | Ask again about a draft they already finished. Their notes are still there |
-
-## For the person
-
-- Tap the picture to pause. Tap it again to mark a spot, or draw around an area, and write.
-- **Note here** is for a note about the whole moment.
-- For a stretch, start a note where it begins and press **Until…**: it plays on. Press **Until here** where it ends, or drag there first. The button then shows the end: press it to change that, or × to take it away.
-- With a keyboard: space plays, the arrows go one frame, with Shift one second.
-- Notes save while you type. **Send** only tells the agent that you are done.
+**Only this Mac can reach the page, and your devices through Rex.** The link holds a secret that stays the same, so don't share it. Drafts and
+notes stay on your Mac.
 
 ## Install
 
-You need a Mac with Apple silicon, [ffmpeg](https://ffmpeg.org) (`brew install ffmpeg`), and [Rex](https://www.superlogical.com/rex) on the Mac and on the device, with **Remote Control** on in its settings there. It was tried on macOS 27.
+You need a Mac with Apple silicon, [ffmpeg](https://ffmpeg.org) (`brew install ffmpeg`), and Rex on the Mac and on the device you want to watch
+on. It was tried on macOS 27.
 
-With the package `rex-dailies-macos-arm64.tar.gz` in Downloads:
+With the package, `rex-dailies-macos-arm64.tar.gz`, in your Downloads:
 
 ```sh
 mkdir -p ~/.local/share/rex-dailies && cd ~/.local/share/rex-dailies
@@ -80,42 +37,51 @@ ln -s "$PWD/rex-dailies" ~/.local/bin/
 ln -s "$PWD/skill/rex-dailies" ~/.claude/skills/
 ```
 
-If your browser downloaded the package, macOS blocks the program until you allow it once: run `rex-dailies --help` and click **Done**, then open **System Settings > Privacy & Security**, scroll down to the message about rex-dailies, click **Open Anyway**, and run it again. Do that before an agent uses it, as its command would only wait.
-
 `~/.local/bin` has to be in your `PATH`. An agent that is already running may need a new session to see the skill.
 
-- **Update:** unpack the new package in the same folder. What runs changes over by itself within 15 seconds, also with a draft open.
-- **Uninstall:** `rm ~/.local/bin/rex-dailies ~/.claude/skills/rex-dailies`, then delete `~/.local/share/rex-dailies`.
-- Notes and stills are kept in `~/Library/Application Support/rex-dailies`. Delete it to forget everything.
+In Rex on the device, turn on **Remote Control** in the settings. That lets the Mac open a page there.
 
-### Build it yourself
+**If a browser downloaded the package**, macOS blocks the program until you allow it once. Do this before an agent uses it, as its command
+would only hang:
 
-This needs [Rust](https://rustup.rs). `./package.sh` makes the package in `dist`; then go on as above.
+1. Run `rex-dailies --help`. macOS says it can't check the file. Click **Done**.
+2. Open **System Settings > Privacy & Security**, scroll down to the message about rex-dailies, and click **Open Anyway**.
+3. Run `rex-dailies --help` again, and allow it if macOS asks once more.
 
-## How it works
+**Update:** unpack the new package in the same folder, with the same `cd` and `tar`. What runs changes over by itself within 15 seconds, also with
+a draft open.
 
-[docs/design.md](docs/design.md)
+**Uninstall:** `rm ~/.local/bin/rex-dailies ~/.claude/skills/rex-dailies`, then delete `~/.local/share/rex-dailies`. Your notes and stills are in
+`~/Library/Application Support/rex-dailies`: delete that too if you don't want to keep them.
 
-```sh
-cargo test                       # the logic, and every kind of frame rate
-cargo build --release && node --test test/flow.test.mjs   # the whole way, in a real Chrome without a window or sound
-node test/sync.mjs               # whether a take plays where it belongs, measured
-node test/with-browser.mjs       # a draft as a tab in the page of the real rex-browser
-node test/sizes.mjs              # how the picture and the notes share the window, from a phone to a big screen, and finger drags
-./package.sh && node test/package.mjs   # the lines under Install, word for word, in an empty home, then an update with a draft open
-node test/with-recorder.mjs      # with the real rex-recorder, whose code is expected in ../rex-recorder
-```
+## Use
 
-Finger drags in WebKit, on a simulated iPad with a made-up microphone (WORK is an empty folder):
+Ask your agent to show you the draft. It runs this, and waits:
 
 ```sh
-SIM=$(xcrun simctl create test com.apple.CoreSimulator.SimDeviceType.iPad-mini-A17-Pro) && xcrun simctl boot $SIM
-xcodebuild build-for-testing -quiet -project test/webkit/Drag.xcodeproj -scheme Drag -destination 'generic/platform=iOS Simulator' -derivedDataPath WORK/dd
-node test/ipad.mjs ../rex-browser $SIM WORK; xcrun simctl delete $SIM
+rex-dailies draft.mp4
 ```
 
-The banner, from the real page and a made-up film (`docs/banner/scene.svg`):
+- **Tap the picture** to pause. Tap again to mark a spot, or draw around an area, and write.
+- **Note here** is for the whole moment. If something lasts a while, press **Until…** in the note, and again where it ends.
+- **Send** tells the agent that you are done. Without notes the button says **Looks good**.
+- **Take your time.** Notes save while you type, so you can close the page and come back.
+- **In the next draft** you see your notes on the last one, so you can check what was dealt with.
+- **Say a line again**, with rex-recorder installed: press **Record it** in a note, and hear your new line in the draft at once. Any music under
+  that line goes silent there, as a draft has only one sound track.
 
-```sh
-node docs/banner/page.mjs WORK && node docs/banner/banner.mjs docs/logo.svg rex-dailies "Point at the frame." "Your agent gets the note." "Draft videos, on your iPad or laptop." WORK/page.png docs/banner.png
-```
+## More
+
+- [The guide](docs/guide.md): everything on the page, saying a line again, what is kept, and what to do when something is wrong
+- [The reference](docs/reference.md): for agents, with every option and what they get back
+- [How it works](docs/design.md): the design, and how a note finds the right frame
+- [Build and test it](docs/testing.md)
+
+## Better together
+
+Three tools for you and your agents, all through Rex. Each works alone. Together they take turns, so that no page opens over what you are doing.
+
+- [rex-browser](https://github.com/hung-eggie-do-covergo/rex-browser) is a browser you and your agents share. With it, a draft is a tab beside
+  everything else.
+- **rex-recorder** gets your voice whenever an agent needs it. With it, you say a line again right in the draft.
+- **rex-dailies** shows you a draft video and brings back your notes.

@@ -45,7 +45,7 @@ Tried on 2026-12-29 with Rex 1.0.1, in a separate server without a screen:
 - **A terminal has no sound**, and `rex speaker` isn't in the installed version. A draft can't be judged without its sound.
 - Full frame rate is promised for macOS only, and each frame travels as a compressed picture, not as video, which is much more data.
 
-So it is a page. Not tried: how it looks on a real device.
+So it is a page. It has been used on a real iPad and a MacBook since 2026-12-30.
 
 ## With rex-recorder and rex-browser
 
