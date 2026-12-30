@@ -12,7 +12,7 @@ frame, the time, the place in the picture and a still, and makes the next draft.
 
 **It only works with Rex, and it only works because of Rex.** Rex opens the draft on your other devices and carries it there from your Mac.
 
-It is a prototype: one person has used it, on one Mac, a MacBook and an iPad. It isn't made by the people behind Rex.
+It isn't made by the people behind Rex.
 
 **Only this Mac can reach the page, and your devices through Rex.** The link holds a secret that stays the same, so don't share it. Drafts and
 notes stay on your Mac.
