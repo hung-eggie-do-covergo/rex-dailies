@@ -81,6 +81,17 @@ rex-dailies draft.mp4
 
 Each of the three tools works alone. Together they take turns, so that no page opens over what you are doing.
 
+**Present once, and keep the film.** You present a website while your agent drives it in rex-browser, and rex-recorder keeps your voice. Your agent
+films it again to that voice, and the film opens here with everything it does and says beside it:
+
+- **Tap a line** to go there, and write a note. Your agent is told which line it is about.
+- **Record it** starts with that line, so you can say just that one again.
+- **In the next film**, your notes go with their lines. If a line is gone, the note says so.
+
+<img src="docs/lines.gif" width="720" alt="A film of a lamp shop's website in rex-dailies. Beside it is a list of what the film says and does. A person taps &quot;Clicking Approve&quot;, the film goes there, and they write &quot;Hold this a second longer&quot; under it and tap Send.">
+
+<em>The real tools, sped up. The website is made up and the person is scripted.</em>
+
 <table>
 <tr>
 <td width="50%"><a href="https://github.com/hung-eggie-do-covergo/rex-recorder"><img src="docs/better-with-rex-recorder.png" alt="Better with rex-recorder: a line was said again inside a note on the draft. It says Recorded, and the new line is chosen over the old one."></a></td>
