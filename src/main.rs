@@ -2,6 +2,7 @@ mod queue;
 mod rex;
 mod server;
 mod sound;
+mod steps;
 mod store;
 mod take;
 mod video;
@@ -17,12 +18,14 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
 use tokio::net::TcpStream;
 use tokio::signal::unix::{SignalKind, signal};
 
-const USAGE: &str = r#"Usage: rex-dailies DRAFT [--after EARLIER] [--on DEVICE]
+const USAGE: &str = r#"Usage: rex-dailies DRAFT [--after EARLIER] [--steps FILE] [--on DEVICE]
 
 Opens a draft video on a person's device through Rex, waits until they are done, and prints their notes as JSON.
 It can take them hours, so run it in the background.
 
   --after EARLIER   also show them their notes on this earlier draft. Not needed if DRAFT has the same path as before.
+  --steps FILE      what the film does and says, as JSON: [{"at":2.9,"end":5.1,"text":"“It is wrong.”","line":"It is wrong."}]
+                    In seconds, and "line" only for spoken words. They jump by it, and each note names its step.
   --on DEVICE       part of a name from "rex client ls". Without it, the device that connected last.
   --no-open         only print the link, for a person to open
   --again           ask again about a draft they already finished. Their notes are still there.
@@ -33,6 +36,7 @@ If it is cut off, run the same command again: no note is lost, and notes that ar
 struct Options {
     draft: PathBuf,
     after: Option<PathBuf>,
+    steps: Option<PathBuf>,
     on: Option<String>,
     no_open: bool,
     again: bool,
@@ -49,6 +53,7 @@ fn options(args: impl Iterator<Item = String>) -> Option<Options> {
             ("--no-open", None) => found.no_open = true,
             ("--again", None) => found.again = true,
             ("--after", inline) => found.after = Some(full(Path::new(&inline.or_else(|| args.next())?))),
+            ("--steps", inline) => found.steps = Some(full(Path::new(&inline.or_else(|| args.next())?))),
             ("--on", inline) => found.on = Some(inline.or_else(|| args.next())?),
             (word, None) if !word.starts_with("--") => words.push(word.to_string()),
             _ => return None,
@@ -102,13 +107,14 @@ async fn running() -> Result<Address, String> {
 }
 
 async fn ask(options: Options) -> Result<String, String> {
-    let Options { draft, after, on, no_open, again } = options;
+    let Options { draft, after, steps, on, no_open, again } = options;
     if !draft.is_file() {
         return Err(format!("There is no file {}", draft.display()));
     }
+    let steps = steps.map(|file| steps::read(&file)).transpose()?;
     let agent =
         std::env::current_dir().ok().and_then(|folder| Some(folder.file_name()?.to_string_lossy().into_owned())).unwrap_or_else(|| "An agent".into());
-    let mut ask = Ask { path: draft.clone(), after, agent, again, on, opened: no_open };
+    let mut ask = Ask { path: draft.clone(), after, steps, agent, again, on, opened: no_open };
     let (mut opened, mut flag, mut failed) = (false, None, 0);
     loop {
         let (address, since) = (running().await?, Instant::now());
@@ -212,12 +218,12 @@ mod tests {
     #[test]
     fn arguments() {
         let read = |line: &str| options(line.split(' ').map(String::from));
-        let found = read("/x/b.mp4 --after /x/a.mp4 --on=iPad --again").unwrap();
+        let found = read("/x/b.mp4 --after /x/a.mp4 --steps /x/s.json --on=iPad --again").unwrap();
         assert_eq!(
-            (found.draft, found.after, found.on.as_deref(), found.again, found.no_open),
-            ("/x/b.mp4".into(), Some("/x/a.mp4".into()), Some("iPad"), true, false)
+            (found.draft, found.after, found.steps, found.on.as_deref(), found.again, found.no_open),
+            ("/x/b.mp4".into(), Some("/x/a.mp4".into()), Some("/x/s.json".into()), Some("iPad"), true, false)
         );
-        for wrong in ["--again", "a b", "a --what", "a --after", "a --again=no"] {
+        for wrong in ["--again", "a b", "a --what", "a --after", "a --steps", "a --again=no"] {
             assert!(read(wrong).is_none(), "{wrong}");
         }
     }

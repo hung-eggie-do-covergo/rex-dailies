@@ -1,6 +1,7 @@
 use crate::queue::{self, Queue, Waiting};
 use crate::rex;
 use crate::sound::{self, Place, Stretch};
+use crate::steps::{Moved, Step, follow, lines_in, step_at};
 use crate::store::{Address, Note, Review, Store, address, home, identify, now};
 use crate::take::{self, Take, record};
 use crate::video::{Result, Spot, Video, bounds, light_copy, still};
@@ -43,6 +44,8 @@ pub enum Line {
 pub struct Ask {
     pub path: PathBuf,
     pub after: Option<PathBuf>,
+    #[serde(default)]
+    pub steps: Option<Vec<Step>>,
     pub agent: String,
     pub again: bool,
     pub on: Option<String>,
@@ -89,6 +92,9 @@ struct Said {
 struct Moment {
     time: f64,
     frame: usize,
+    /// What the film does or says there. At the end of a stretch only if it is another step.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    step: Option<String>,
 }
 
 fn name(path: &FilePath) -> String {
@@ -101,11 +107,26 @@ fn sent<'a>(review: &'a Review, key: &str) -> Option<&'a Value> {
 
 fn outcome(store: &Store, review: &Review) -> Outcome {
     let Video { times, width, height } = &review.video;
-    let moment = |frame: usize| Moment { time: (times[frame] * 1000.0).round() / 1000.0, frame };
+    let step = |frame: usize| step_at(&review.steps, times, frame);
+    let moment = |frame: usize, step: Option<usize>| Moment {
+        time: (times[frame] * 1000.0).round() / 1000.0,
+        frame,
+        step: step.map(|step| review.steps[step].text.clone()),
+    };
     let pixel = |spot: Spot| [(spot.x * f64::from(*width)).round() as u32, (spot.y * f64::from(*height)).round() as u32];
     let mut notes: Vec<_> = review.notes.iter().collect();
     notes.sort_by_key(|(_, note)| note.from);
     let said = |(key, note): (&String, &Note)| {
+        let replaces = sent(review, key).and_then(|_| {
+            let own = note.to.map(|to| Stretch { from: times[note.from], to: times[to] });
+            note.replaces.or(own).or_else(|| Some(review.places.get(key)?.old))
+        });
+        let mut take = sent(review, key).cloned();
+        // One take over several lines: the agent has to know which.
+        let lines = replaces.map(|part| lines_in(&review.steps, part)).filter(|lines| lines.len() > 1);
+        if let (Some(Value::Object(take)), Some(lines)) = (&mut take, lines) {
+            take.insert("lines".into(), json!(lines));
+        }
         let spot = if let [spot] = note.mark[..] { Some(pixel(spot)) } else { None };
         let area = (note.mark.len() > 1).then(|| {
             let (low, high) = bounds(&note.mark);
@@ -114,17 +135,14 @@ fn outcome(store: &Store, review: &Review) -> Outcome {
         });
         Said {
             text: note.text.clone(),
-            at: moment(note.from),
-            until: note.to.map(moment),
+            at: moment(note.from, step(note.from)),
+            until: note.to.map(|to| moment(to, step(to).filter(|_| step(to) != step(note.from)))),
             x: spot.map(|[x, _]| x),
             y: spot.map(|[_, y]| y),
             area,
             still: store.still(&review.id, key).exists().then(|| format!("{key}.jpg")),
-            replaces: sent(review, key).and_then(|_| {
-                let own = note.to.map(|to| Stretch { from: times[note.from], to: times[to] });
-                note.replaces.or(own).or_else(|| Some(review.places.get(key)?.old))
-            }),
-            take: sent(review, key).cloned(),
+            take,
+            replaces,
         }
     };
     let notes = notes.into_iter().map(said).collect();
@@ -234,7 +252,7 @@ impl Server {
     }
 
     /// Gets a draft ready and lists its agent as waiting. The agent's line stays open until the person is done.
-    async fn ask(self: &Arc<Self>, ask: Ask, tell: &UnboundedSender<Line>) -> Result<()> {
+    async fn ask(self: &Arc<Self>, mut ask: Ask, tell: &UnboundedSender<Line>) -> Result<()> {
         let id = identify(&ask.path)?;
         let before = self.store.last_of(ask.after.as_ref().unwrap_or(&ask.path), &id);
         if let (Some(after), None) = (&ask.after, &before) {
@@ -250,6 +268,11 @@ impl Server {
             return Ok(());
         }
         let video = self.prepare(&id, &ask.path, tell).await?;
+        // Whoever filmed it may have counted on a little longer than the film is.
+        let length = video.times[video.times.len() - 1];
+        for step in ask.steps.iter_mut().flatten() {
+            (step.at, step.end) = (step.at.min(length), step.end.min(length));
+        }
         let mut live = self.live();
         // Read only now, as notes may have come in meanwhile.
         let known = self.store.load(&id);
@@ -259,6 +282,7 @@ impl Server {
             places: known.as_ref().map(|known| known.places.clone()).unwrap_or_default(),
             former: known.as_ref().map(|known| known.former.clone()).unwrap_or_default(),
             takes: known.as_ref().map(|known| known.takes.clone()).unwrap_or_default(),
+            steps: ask.steps.or_else(|| Some(known.as_ref()?.steps.clone())).unwrap_or_default(),
             notes: known.map(|known| known.notes).unwrap_or_default(),
             id: id.clone(),
             path: ask.path,
@@ -527,12 +551,22 @@ async fn info(State(server): State<Shared>, Path(id): Path<String>) -> Answer<Js
     drop(live);
     info["video"] = json!(review.video);
     info["notes"] = json!(review.notes);
+    info["steps"] = json!(review.steps);
     info["recorder"] = json!(queue::installed("rex-recorder").is_some());
-    if let Some(before) = review.before.and_then(|before| server.store.load(&before)) {
-        let notes = outcome(&server.store, &before)
-            .notes
-            .into_iter()
-            .map(|note| json!({ "text": note.text, "time": note.at.time, "until": note.until.map(|until| until.time), "still": note.still }));
+    if let Some(before) = review.before.as_ref().and_then(|before| server.store.load(before)) {
+        let (was, is) = (&before.steps, &review.steps);
+        // Without steps on both sides nothing says where things went.
+        let moved = |from: usize, to: Option<usize>| {
+            let (times, step) = (&before.video.times, |frame| step_at(was, &before.video.times, frame));
+            let known = !was.is_empty() && !is.is_empty();
+            known.then(|| follow(was, is, (times[from], to.map(|to| times[to])), (step(from), to.and_then(step))))
+        };
+        let shown = |note: Said| {
+            let (time, until) = (note.at.time, note.until.as_ref().map(|until| until.time));
+            let to = moved(note.at.frame, note.until.map(|until| until.frame)).unwrap_or(Moved { from: time, to: until, gone: None });
+            json!({ "text": note.text, "time": to.from, "until": to.to, "gone": to.gone, "still": note.still })
+        };
+        let notes = outcome(&server.store, &before).notes.into_iter().map(shown);
         info["before"] = json!({ "id": before.id, "notes": notes.collect::<Vec<_>>() });
     }
     Ok(Json(info))
@@ -882,7 +916,7 @@ mod tests {
             ("c".into(), note("early", 0, Some(1), &[(0.5, 0.25)])),
         ];
         let video = Video { times: vec![0.0, 0.5, 1.0], width: 200, height: 100 };
-        let review = Review {
+        let mut review = Review {
             id: "0".repeat(12),
             path: "/d.mp4".into(),
             started: 0,
@@ -894,6 +928,7 @@ mod tests {
             agent: "a".into(),
             done: true,
             before: None,
+            steps: vec![],
         };
         let store = Store { home: "/nowhere".into() };
         assert_eq!(
@@ -904,5 +939,15 @@ mod tests {
             { "text": "late", "time": 1.0, "frame": 2, "take": { "heard": "hi" }, "replaces": { "from": 0.4, "to": 1.0 } },
         ] })
         );
+
+        // With steps: a name for each note, and which lines one take goes over.
+        let step = |at, end, line: &str| Step { at, end, text: format!("“{line}”"), line: Some(line.into()) };
+        review.steps = vec![step(0.2, 0.5, "One."), step(0.5, 0.9, "Two.")];
+        let named = json!(outcome(&store, &review));
+        let part = |note: usize, path: &str| named["notes"][note].pointer(path).cloned().unwrap_or_default();
+        assert_eq!([part(0, "/step"), part(0, "/until/step"), part(2, "/step")], ["“One.”", "“Two.”", "“Two.”"]);
+        assert_eq!(part(2, "/take"), json!({ "heard": "hi" }));
+        review.places.get_mut("b").unwrap().old.from = 0.1;
+        assert_eq!(json!(outcome(&store, &review))["notes"][2]["take"]["lines"], json!(["One.", "Two."]));
     }
 }

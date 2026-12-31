@@ -28,6 +28,16 @@ each time. So the page can close, the connection drop, or the agent or the serve
 Everything is in `~/Library/Application Support/rex-dailies`, or `$REX_DAILIES_HOME`. The copy to play goes when the review is done, or after a week. Notes and stills stay.
 The server quits after 10 minutes in which nobody waited or looked.
 
+## Steps
+
+With `--steps`, the page and `src/steps.rs` both count a step from the frame that is on screen when it begins, so that a jump to a line and a note there agree.
+
+The steps of two drafts are matched as a diff does it, by the longest run in the same order. So of a line that comes twice, each note finds its own. What moved
+elsewhere is matched after that. Inside a line a note keeps its share of it, as a new take is longer or shorter, and after the line its distance.
+Both ends of a stretch move by themselves.
+
+Under the film, the list only gets the room that the film leaves, and three rows at least. While a line is recorded, it is away.
+
 ## Two drafts at once
 
 A draft never opens over another one that is in use. That page links to it, and offers it at the end. It opens by itself a minute after the first was last touched.

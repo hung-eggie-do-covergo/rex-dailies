@@ -16,6 +16,9 @@
 - **Tap a note** to go to its frame and change it. **Remove** deletes it.
 - **Send** tells the agent that you are done, and ends the review.
 
+In a film of a demo you also see what it does and says, between your notes. Tap a line to go there. If the film plays, it plays on from there. The lines are
+on the timeline too, as thin bars, and the one you are at is lit.
+
 With a keyboard:
 
 | Key | |
@@ -29,6 +32,9 @@ With a keyboard:
 
 This needs rex-recorder on the Mac. Write in a note what you want to say, and press **Record it**. The recorder opens inside the note.
 
+In a film of a demo the line is there already: press **Record it** in a new note, and say it. To say something else, change the words in the recorder. In a note
+that lasts over several lines, you say them in one go.
+
 - After each take the draft plays from two seconds before the line, with your new take in place of the old one.
 - **Old** and **New** switch between the two while it plays. The agent gets the new one either way.
 - **The strip** shows how loud the draft is around the line, and the part that your take goes over. Drag its ends if that is wrong.
@@ -39,6 +45,8 @@ This needs rex-recorder on the Mac. Write in a note what you want to say, and pr
 
 Your notes on the last draft are shown in grey at their old times, with a small picture if there is one. If the new cut moved things, they are a little off. Only new
 notes go to the agent, so write again what is still wrong.
+
+In a film of a demo they aren't off: each note goes with its line. If that line is gone, the note says so.
 
 ## When it opens
 

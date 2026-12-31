@@ -20,6 +20,7 @@ With the other tools, whose code is expected in `../rex-recorder` and `../rex-br
 ```sh
 node test/with-recorder.mjs      # a line said again, with the real rex-recorder
 node test/with-browser.mjs       # a draft as a tab in the page of the real rex-browser
+node test/with-steps.mjs         # a spoken line of a film said again, and two of them in one take
 node test/sizes.mjs              # how the picture and the notes share the window, from a phone to a big screen, and finger drags
 ```
 

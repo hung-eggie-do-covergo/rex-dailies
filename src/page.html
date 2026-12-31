@@ -58,6 +58,8 @@
   .mark.earlier { background: var(--pane); border: 2px solid var(--muted); }
   .mark.active { box-shadow: 0 0 0 2px var(--pane), 0 0 0 4px var(--pen); }
   .mark.stretch { margin-left: 0; opacity: .35; box-shadow: none; }
+  #ticks i { position: absolute; top: 7px; height: 4px; border-radius: 2px; background: var(--bar); opacity: .6; }
+  #ticks i.lit { background: var(--ink); opacity: 1; }
   .buttons { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
   .transport { display: flex; align-items: center; gap: 10px; }
   .transport button { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; }
@@ -78,7 +80,18 @@
   .note { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; padding: 10px 12px; border-radius: 14px; cursor: pointer; }
   .note.active { background: var(--pane); box-shadow: var(--lift); padding: 12px; margin: 4px 0; cursor: auto; grid-template-columns: minmax(0, 1fr); }
   .note:not(.active) > :not(.when) { grid-column: 2; }
-  @media (hover: hover) { .note:not(.active):hover, .transport button:not(#play):hover { background: var(--soft); } }
+  @media (hover: hover) { .note:not(.active):hover, .step:hover, .transport button:not(#play):hover { background: var(--soft); } }
+  /* What the film does and says, between the notes. Quieter than they are. */
+  .step { display: grid; grid-template-columns: 4.4em minmax(0, 1fr); gap: 0 12px; width: 100%; padding: 5px 12px; border-radius: 10px; text-align: start; color: var(--muted); }
+  .step > * { font-size: 13px; line-height: 21px; font-variant-numeric: tabular-nums; }
+  .step > :last-child { font-size: 15px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .step[aria-current] { background: var(--soft); color: var(--ink); }
+  #notes:has(iframe) .step { display: none; }
+  /* Among the steps a note has the dot it has on the timeline. */
+  #notes:has(.step) .note:not(.active) { position: relative; grid-template-columns: 66px minmax(0, 1fr); }
+  #notes:has(.step) .note:not(.active)::before { content: ""; box-sizing: border-box; position: absolute; left: 0; top: 17px; width: 8px; height: 8px; border-radius: 50%; background: var(--pen); }
+  #notes:has(.step) .note.earlier::before { background: none; border: 2px solid var(--muted); }
+  .gone { font-size: 13px; color: var(--muted); }
   .when { align-self: start; max-width: 5.2em; font-size: 13px; line-height: 21px; font-variant-numeric: tabular-nums; text-align: start; color: var(--muted); }
   .active .when { justify-self: start; max-width: none; color: var(--hot); font-weight: 500; }
   .note p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -121,7 +134,7 @@
   .ended :is(#controls, #side) { visibility: hidden; }
   .ended :is(#done, #other) { display: none; }
 
-  @media (pointer: coarse) { .pill, #flip { min-height: 44px; } #endless { min-width: 44px; } }
+  @media (pointer: coarse) { .step { padding-block: 9px; } .pill, #flip { min-height: 44px; } #endless { min-width: 44px; } }
   @media (max-width: 760px), (orientation: portrait) {
     #app { grid-template: "lost" auto "head" auto "stage" minmax(0, var(--tall, 1fr)) "controls" auto "side" minmax(var(--panel, 40%), 1fr) / minmax(0, 1fr); }
     .tight #controls { display: none; }
@@ -149,7 +162,7 @@
     <button id="big" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></button>
   </div></div>
   <div id="controls" class="pane">
-    <div id="line" role="slider" tabindex="0" aria-label="Position in the video"><div id="played"></div><div id="marks"></div><div id="knob"></div></div>
+    <div id="line" role="slider" tabindex="0" aria-label="Position in the video"><div id="ticks"></div><div id="played"></div><div id="marks"></div><div id="knob"></div></div>
     <div class="buttons">
       <div class="left"><div id="time"></div><label id="loud" title="Volume" hidden><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/></svg><input id="volume" type="range" min="0" max="1" step="0.05" aria-label="Volume"></label></div>
       <div class="transport">
@@ -186,7 +199,7 @@ if (inside) {
 const post = (path, body) => fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(({ ok }) => ok, () => false)
 const make = (tag, props = {}, ...children) => { const element = Object.assign(document.createElement(tag), props); element.append(...children); return element }
 
-let info, times = [], notes = {}, shown = 0, active, online = true, used = Date.now()
+let info, times = [], steps = [], notes = {}, shown = 0, active, online = true, used = Date.now()
 /** Changes that the Mac has not confirmed. They are kept on this device too, so that closing the page loses nothing. */
 let outbox = {}
 try { outbox = JSON.parse(localStorage.getItem(KEY)) ?? {} } catch { }
@@ -198,6 +211,41 @@ function frameAt(time) {
   let low = 0, high = times.length - 1
   while (low < high) { const middle = (low + high + 1) >> 1; times[middle] <= time + .006 ? low = middle : high = middle - 1 }
   return low
+}
+
+// ---- What the film does and says, if whoever made it told
+
+/** A row in the list for each step, and a tick on the timeline. They stay the same elements. */
+let rows = [], ticks = [], lit = -1, touched = -9999
+/** The last step that began by the time a frame leaves the screen. The server counts the same way. */
+const stepAt = frame => steps.findLastIndex(({ at }) => at + .006 < (times[frame + 1] ?? Infinity))
+/** The spoken lines of a note: those that its stretch covers at least half of, or the one at its moment. */
+function linesOf({ from, to }) {
+  const said = steps.filter(({ at, end, line }) => line && end - at >= .05), start = times[from]
+  const covered = to === undefined ? [] : said.filter(({ at, end }) => Math.min(end, times[to]) - Math.max(at, start) >= (end - at) / 2)
+  // Something else can begin while a line is still spoken.
+  const own = said.findLast(step => step === steps[stepAt(from)] || steps.indexOf(step) <= stepAt(from) && start < step.end)
+  return covered.length ? covered : own ? [own] : []
+}
+function makeSteps() {
+  const film = times.at(-1) || 1
+  rows = steps.map(({ at, text }) => make('button', { className: 'step', onclick: () => {
+    const on = !video.paused
+    video.pause()
+    seekTo(frameAt(at))
+    if (on) toggle()
+  } }, make('span', { textContent: clock(at) }), make('span', { textContent: text })))
+  ticks = steps.map(({ at, end }) => { const tick = make('i'); Object.assign(tick.style, { left: `${at / film * 100}%`, width: `max(3px, ${(end - at) / film * 100}% - 2px)` }); return tick })
+  $('ticks').replaceChildren(...ticks)
+}
+for (const kind of ['pointerdown', 'wheel']) $('side').addEventListener(kind, () => { touched = performance.now() }, { passive: true })
+/** Lights the step on screen, and brings it in sight, but never while they write or look around in the list. */
+function light() {
+  const now = stepAt(shown), side = $('side'), row = rows[now]
+  if (now === lit) return
+  for (const [at, on] of [[lit, false], [now, true]]) if (rows[at]) { on ? rows[at].setAttribute('aria-current', 'true') : rows[at].removeAttribute('aria-current'); ticks[at].className = on ? 'lit' : '' }
+  lit = now
+  if (row && !active && performance.now() - touched > 4000) side.scrollTop = row.offsetTop - side.offsetTop - (side.clientHeight - row.offsetHeight) / 2
 }
 
 // ---- The video
@@ -434,7 +482,8 @@ function drawTime() {
   $('played').style.width = $('knob').style.left = part
   $('time').replaceChildren(clock(times[shown]), make('small', { textContent: `frame ${shown}` }))
   line.setAttribute('aria-valuenow', shown)
-  line.setAttribute('aria-valuetext', clock(times[shown]))
+  light()
+  line.setAttribute('aria-valuetext', [clock(times[shown]), steps[lit]?.text].filter(Boolean).join(', '))
   const note = notes[active], { mark = [] } = note?.from === shown ? note : {}, [spot] = mark.length === 1 ? mark : []
   if (!stroke) showLine(mark)
   $('spot').hidden = !spot
@@ -456,13 +505,13 @@ function draw() {
     return element
   }
   const earlier = info.before?.notes ?? []
-  $('marks').replaceChildren(...earlier.map(({ time, until }) => mark(time, until, 'earlier')),
+  $('marks').replaceChildren(...earlier.filter(({ gone }) => !gone).map(({ time, until }) => mark(time, until, 'earlier')),
     ...Object.entries(notes).map(([key, { from, to }]) => mark(times[from], times[to], key === active ? 'active' : '')),
     ...active && placed(active) ? [mark(placed(active).from, placed(active).to, 'stretch')] : [])
 
   // The card being typed in stays the same element, or the keyboard would close.
   const open = $('notes').querySelector('.note.active'), typing = document.activeElement?.dataset?.key === active && active ? document.activeElement.closest('.note') : active && recorder?.key === active && holds(open) ? open : undefined
-  const cards = [...earlier.map(note => ({ time: note.time, make: () => earlierCard(note) })),
+  const cards = [...rows.map((row, i) => ({ time: times[frameAt(steps[i].at)], make: () => row })), ...earlier.map(note => ({ time: note.time, make: () => earlierCard(note) })),
     ...Object.entries(notes).map(([key, note]) => ({ time: times[note.from], make: () => key === active && typing ? typing : card(key, note) }))].sort((a, b) => a.time - b.time).map(({ make }) => make())
   const list = $('notes')
   if (typing?.isConnected) {
@@ -475,11 +524,12 @@ function draw() {
     if (holds(typing)) $('fits').replaceWith(fitsOf(active)); else typing.querySelector('.take').replaceWith(takeOf(active))
   } else {
     // Pressed with a key, and pressed again where it ends.
-    const pressing = document.activeElement?.id === 'until'
+    const focused = document.activeElement, pressing = focused?.id === 'until'
     list.replaceChildren(...cards)
+    if (rows.includes(focused)) focused.focus({ preventScroll: true })
     if (pressing) $('until')?.focus({ preventScroll: true })
   }
-  $('empty').hidden = cards.length > 0
+  $('empty').hidden = cards.length > rows.length
   layout()
   drawTime()
   drawStatus()
@@ -511,14 +561,14 @@ const whenOf = ({ from, to }) => to === undefined ? clock(times[from]) : `${cloc
 function card(key, note) {
   const when = make('button', { className: 'when', textContent: whenOf(note), onclick: () => choose(key) })
   if (key !== active) return make('div', { className: 'note', onclick: () => choose(key) }, when, make('p', { textContent: note.text }), ...info.takes[key] ? [takeOf(key)] : [])
-  const text = make('textarea', { value: note.text, placeholder: 'What is wrong here?', maxLength: 10_000, ariaLabel: 'Your note', oninput: () => { note.text = text.value; store(key, note); sizes(); drawStatus(); const record = $('record'); if (record) record.disabled = !text.value.trim() },
+  const text = make('textarea', { value: note.text, placeholder: 'What is wrong here?', maxLength: 10_000, ariaLabel: 'Your note', oninput: () => { note.text = text.value; store(key, note); sizes(); drawStatus(); const record = $('record'); if (record) record.disabled = !text.value.trim() && !linesOf(note).length },
     // The picture is taller again once the keyboard is gone.
     onfocus: layout, onblur: () => setTimeout(layout, 50) })
   text.dataset.key = key
   const until = make('span', { className: 'until' }, make('button', { id: 'until', className: 'pill', title: 'Play or drag to where it ends, then press this', onclick: pressEnd }),
     make('button', { id: 'endless', className: 'pill quiet', textContent: '×', ariaLabel: 'Take the end away', title: 'Take the end away', onclick: () => { delete note.to; ending = undefined; if (note.text.trim()) store(key, note); draw() } }))
   const remove = make('button', { className: 'pill quiet', textContent: 'Remove', onclick: () => { giveUp(key); delete notes[key]; active = undefined; store(key, null); draw() } })
-  const record = info.recorder && !info.takes[key] ? [make('button', { id: 'record', className: 'pill', textContent: 'Record it', title: 'Say a line again for this note', disabled: !note.text.trim(), onclick: () => say(key) })] : []
+  const record = info.recorder && !info.takes[key] ? [make('button', { id: 'record', className: 'pill', textContent: 'Record it', title: 'Say a line again for this note', disabled: !note.text.trim() && !linesOf(note).length, onclick: () => say(key) })] : []
   return make('div', { className: 'note active' }, when, text, takeOf(key), make('div', { className: 'row' }, ...record, until, remove))
 }
 /** The recorder, in the note that a line is said again for. It stays the same element, as a frame that moves loads again. */
@@ -601,7 +651,15 @@ function takeOf(key) {
 /** Whether the recorder is open in a note's card. */
 const holds = card => !!recorder?.isConnected && !!card?.contains(recorder) && info.takes[active]?.open === recorder.request && !recorder.closed
 async function say(key) {
-  const text = info.takes[key]?.sent?.line ?? notes[key].text.trim()
+  const note = notes[key], lines = info.takes[key]?.sent ? [] : linesOf(note)
+  if (lines.length) {
+    const words = lines.map(({ line }) => line).join(' ')
+    // A note needs words, and else what they wrote stays.
+    if (!note.text.trim()) $('notes').querySelector('textarea').value = note.text = words
+    note.replaces = { from: lines[0].at, to: lines.at(-1).end }
+    store(key, note)
+  }
+  const text = info.takes[key]?.sent?.line ?? (lines.map(({ line }) => line).join(' ') || note.text.trim())
   ready(true)
   video.pause()
   info.takes[key] = { open: null }
@@ -653,9 +711,10 @@ async function showOther(button, { app, id }) {
   Object.assign(button, { textContent: await post('next', { app, id, on }) ? 'Opened' : "Couldn't open it" })
   setTimeout(() => Object.assign(button, { disabled: false, textContent }), 4000)
 }
-function earlierCard({ text, time, until, still }) {
+function earlierCard({ text, time, until, still, gone }) {
   const element = make('div', { className: 'note earlier', onclick: () => { choose(); video.pause(); seekTo(frameAt(time)) } },
     make('button', { className: 'when' }, `${clock(time)}${until ? ` to ${clock(until)}` : ''}`, make('small', { textContent: 'last draft' })), make('p', { textContent: text }))
+  if (gone) element.append(make('span', { className: 'gone', textContent: `No longer in this draft: ${gone}` }))
   if (still) element.append(make('img', { src: `still/before-${still}`, alt: 'How it looked in the last draft', loading: 'lazy' }))
   return element
 }
@@ -725,7 +784,9 @@ function sizes() {
   scrollTo(0, 0)
   if (!info) return
   const { width: w, height: h } = info.video, { clientWidth: width } = $('app')
-  const last = [...side.children].filter(child => child.offsetHeight).at(-1), need = last ? last.offsetTop + last.offsetHeight - side.offsetTop + 17 : 0
+  const last = [...side.children].filter(child => child.offsetHeight).at(-1), whole = last ? last.offsetTop + last.offsetHeight - side.offsetTop + 17 : 0
+  // Of the steps only three rows count, as the picture is worth more than a long list.
+  const lines = rows.reduce((sum, row) => sum + row.offsetHeight, 0), need = whole - Math.max(0, lines - 132)
   let room = side.offsetHeight
   if (under.matches) {
     const full = (width - 28) * h / w + 12, all = stage.offsetHeight + 12 + side.offsetHeight
@@ -745,7 +806,7 @@ function sizes() {
   }
   const scale = Math.min(stage.clientWidth / w, stage.clientHeight / h)
   Object.assign($('picture').style, { width: `${w * scale}px`, height: `${h * scale}px`, left: `${(stage.clientWidth - w * scale) / 2}px`, top: `${(stage.clientHeight - h * scale) / 2}px` })
-  const long = need > side.offsetHeight + 1
+  const long = whole > side.offsetHeight + 1
   side.classList.toggle('long', long)
   if (!long) side.scrollTop = 0
   if (!framed) return
@@ -786,6 +847,8 @@ async function start() {
   } catch { $('status').textContent = "The Mac doesn't answer right now. Trying again"; return setTimeout(start, 2000) }
   times = info.video.times
   line.setAttribute('aria-valuemax', times.length - 1)
+  steps = info.steps ?? []
+  makeSteps()
   notes = info.notes
   for (const [key, note] of Object.entries(outbox)) if (note) notes[key] = note; else delete notes[key]
   document.title = $('name').textContent = info.name

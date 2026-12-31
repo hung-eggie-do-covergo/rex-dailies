@@ -1,4 +1,5 @@
 use crate::sound::{Place, Stretch};
+use crate::steps::Step;
 use crate::take::Take;
 use crate::video::{Result, Spot, Video};
 use base64::{Engine, prelude::BASE64_URL_SAFE_NO_PAD};
@@ -46,6 +47,9 @@ pub struct Review {
     pub done: bool,
     /// The review whose notes are shown as the earlier ones.
     pub before: Option<String>,
+    /// What the film does and says, if whoever made it told.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub steps: Vec<Step>,
 }
 
 /// Where the server listens and the secret in its links.
@@ -194,6 +198,7 @@ mod tests {
                 agent: "a".into(),
                 done: false,
                 before: None,
+                steps: vec![],
             })
             .unwrap();
         fs::write(&file, "two and longer").unwrap();

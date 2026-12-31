@@ -485,10 +485,46 @@ alone('drawing around an area, also while it plays, and a tap that replaces it',
   await page.close()
 })
 
+alone('the steps of a film: jumped by, named in the notes, said again, and followed into the next draft', async ({ folder, ask, open }) => {
+  const rex = pretend(folder), took = { name: '01', line: 'It is wrong. Better.', file: '/x/01.wav', speech: { from: 0, to: 2 } }
+  writeFileSync(join(folder, 'bin/rex-recorder'), `#!/bin/sh\necho "recorder $*" >> '${join(folder, 'said.txt')}'\necho '${JSON.stringify({ lines: [took] })}'\n`, { mode: 0o755 })
+  const say = (at, end, line) => ({ at, end, text: `“${line}”`, line }), film = (name, steps) => { writeFileSync(join(folder, `${name}.json`), JSON.stringify(steps)); return [clip(join(folder, `${name}.mp4`), '30.mp4', 9), '--steps', `${name}.json`, '--no-open'] }
+  const first = film('v1', [say(.5, 1.5, 'Next.'), say(2.01, 3, 'It is wrong.'), say(3, 4, 'Better.'), { at: 5, end: 5, text: 'Press Save' }, say(6, 7, 'Next.')])
+  const asked = ask.with(rex.env, ...first), page = await open(await asked.link())
+  const row = i => page.js(`rows[${i}].click()`), at = frame => until(`frame ${frame}`, () => page.js(`shown === ${frame} && !video.seeking`)), lit = () => page.js(`document.querySelector('.step[aria-current]')?.innerText ?? ''`)
+  assert.deepEqual(await page.js(`[rows.length, ticks.length, $('empty').hidden]`), [5, 5, false], 'and the hint stays until there is a note')
+  await row(1); await at(60); assert.match(await lit(), /It is wrong/, 'the frame that is on screen when it begins')
+  // Said again from an empty note.
+  await page.on('#add'); assert.equal(await page.js(`$('record').disabled`), false); await page.on('#record')
+  await until('the take', () => page.js('!!info.takes[active]?.sent')); await saved(page)
+  assert.deepEqual(await page.js('[notes[active].text, notes[active].replaces]'), ['It is wrong.', { from: 2.01, to: 3 }])
+  // Over two lines and a bit of the next step, with words of their own.
+  await page.js(`seekTo(63)`); await at(63); await page.on('#add'); await page.type('as one'); await page.js('seekTo(155)'); await at(155); await page.on('#until'); await page.on('#record')
+  await until('the other take', () => page.js('!!info.takes[active]?.sent')); await saved(page)
+  await row(3); await at(150); await page.on('#add'); assert.equal(await page.js(`$('record').disabled`), true, 'no line there'); await page.type('too late'); await saved(page)
+  await row(4); await at(180); await page.on('#add'); await page.type('the last one'); await saved(page)
+  // While it plays, a tap on a row plays on from there.
+  await page.js('choose()'); await page.on('#play'); await until('it to play', () => page.js('!video.paused')); await row(0); await until('it to go on', () => page.js('!video.paused && shown > 18 && shown < 60')); assert.match(await lit(), /Next/)
+  assert.deepEqual(rex.said().match(/recorder ask.*/g), ['recorder ask --inside -- It is wrong.', 'recorder ask --inside -- It is wrong. Better.'])
+  await page.on('#done'); assert.equal(await asked.ended, 0, asked.log)
+  const { notes } = JSON.parse(asked.out)
+  assert.deepEqual(notes.map(({ text, step, until, replaces, take }) => [text, step, until?.step, replaces, take?.lines]), [
+    ['It is wrong.', '“It is wrong.”', undefined, { from: 2.01, to: 3 }, undefined], ['as one', '“It is wrong.”', 'Press Save', { from: 2.01, to: 4 }, ['It is wrong.', 'Better.']],
+    ['too late', 'Press Save', undefined, undefined, undefined], ['the last one', '“Next.”', undefined, undefined, undefined]])
+
+  const next = ask(...film('v2', [say(1, 2, 'New.'), say(2, 3, 'Next.'), say(4, 6, 'It is wrong.'), say(6.5, 7, 'Better.'), say(8, 8.5, 'Next.')]), '--after', 'v1.mp4'), second = await open(await next.link())
+  assert.deepEqual(await second.js(`info.before.notes.map(({ text, time, until, gone }) => [text, Math.round(time * 100) / 100, until && Math.round(until * 100) / 100, gone])`),
+    [['It is wrong.', 4, null, null], ['as one', 4.18, 7, null], ['too late', 7, null, 'Press Save'], ['the last one', 8, null, null]])
+  assert.match(await second.js(`$('notes').innerText`), /Next\.[^]*It is wrong\.[^]*too late\s+No longer in this draft: Press Save[^]*Next\.[^]*the last one/)
+  await second.on('#done'); await next.ended
+  assert.deepEqual([...page.errors, ...second.errors], [])
+})
+
 alone('mistakes are said plainly', async ({ folder, ask, address }) => {
   clip(join(folder, 'v1.mp4'), '30.mp4')
+  writeFileSync(join(folder, 'steps.json'), '[{"at":3,"end":2,"text":"x"}]')
   appendFileSync(join(folder, 'words.txt'), 'not a video')
-  for (const [args, message] of [[['no.mp4'], /no file/], [[join(folder, 'words.txt')], /ffprobe/], [[join(folder, 'v1.mp4'), '--after', '/x.mp4', '--again'], /not shown here/]]) {
+  for (const [args, message] of [[['no.mp4'], /no file/], [[join(folder, 'words.txt')], /ffprobe/], [[join(folder, 'v1.mp4'), '--steps', 'steps.json'], /the one at 3 needs/], [[join(folder, 'v1.mp4'), '--steps', 'words.txt'], /words.txt can't be used as steps/], [[join(folder, 'v1.mp4'), '--after', '/x.mp4', '--again'], /not shown here/]]) {
     const asked = ask(...args)
     assert.equal(await asked.ended, 1)
     assert.match(asked.log, message)
